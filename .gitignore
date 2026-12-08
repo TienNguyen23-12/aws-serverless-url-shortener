@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AWS SAM & AWS Credentials (Week 1 - T1.1)
+.aws-sam/
+samconfig.toml.bak
+.aws/
+aws-credentials*
+*.pem
+*.key
+.env.*
+!.env.example
+logs/
+*.log
+
+
+# Local-only docs (not committed)
+docs/ROADMAP.md
+docs/ai-usage-log.md
