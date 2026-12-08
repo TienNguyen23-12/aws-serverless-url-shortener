@@ -11,7 +11,7 @@
 
 ## 1. THÀNH VIÊN NHÓM & PHÂN CHIA TRỤ CỘT CLOUD
 
-Cả hai thành viên cùng trực tiếp thiết kế kiến trúc, viết hạ tầng IaC (`template.yaml`), lập trình hàm Lambda, triển khai thực tế trên AWS Learner Lab và review chéo 100% PR. Công việc được chia cân bằng theo **2 trụ cột dịch vụ Cloud ngang nhau**:
+Cả hai thành viên cùng trực tiếp thiết kế kiến trúc, viết hạ tầng IaC (`template.yaml`), lập trình hàm Lambda, triển khai thực tế trên AWS Learner Lab và review chéo 100% commit của nhau. Công việc được chia cân bằng theo **2 trụ cột dịch vụ Cloud ngang nhau**:
 
 | STT | Họ và Tên | MSSV | Trụ cột Cloud phụ trách | Phạm vi dịch vụ AWS & Công việc chính |
 | :-: | :--- | :---: | :--- | :--- |
@@ -125,6 +125,7 @@ flowchart LR
     - `bo sung tag cho api gateway trong template`
     - `them allow_redirects=False cho script locust`
   - **Đúng người – Đúng thời điểm:** **Tiến (`24110352`)** và **Tường (`24110375`)** bắt buộc cấu hình đúng `git config user.name` & `user.email` cá nhân, tự push các phần việc của mình rải đều trong tuần khớp với số giờ khai báo trong `worklog-weekX.md`.
+  - **Làm việc trực tiếp trên nhánh `main`:** cả hai thành viên commit và push thẳng lên `main`, không tạo nhánh phụ và không dùng Pull Request. Trước mỗi lần push chạy `git pull --rebase origin main` để lấy commit mới của người kia và tránh xung đột; hai người cùng sửa một file thì báo nhau trước. Việc review chéo thực hiện bằng cách đọc lại commit của nhau trên `main`.
 
 ---
 
@@ -151,7 +152,7 @@ flowchart LR
 
 | Thành viên | Đầu việc cụ thể (Tasks) | Giờ dự kiến | Sản phẩm đầu ra (Deliverables) |
 | :--- | :--- | :---: | :--- |
-| **Nguyễn Thành Tiến**<br>*(`24110352`)* | **T1.1.** Chuẩn hóa GitHub Repo (nhánh `main`, `develop`, `.gitignore` chặn `.aws-sam/` và khóa AWS), khởi tạo khung thư mục dự án, Worklog và AI-log. | 1.5h | Cấu trúc repo chuẩn, `docs/worklogs/worklog-week1.md`, `docs/ai-usage-log.md` |
+| **Nguyễn Thành Tiến**<br>*(`24110352`)* | **T1.1.** Chuẩn hóa GitHub Repo (chỉ dùng nhánh `main`, commit trực tiếp, không tạo nhánh phụ; `.gitignore` chặn `.aws-sam/` và khóa AWS), khởi tạo khung thư mục dự án, Worklog và AI-log. | 1.5h | Cấu trúc repo chuẩn, `docs/worklogs/worklog-week1.md`, `docs/ai-usage-log.md` |
 | | **T1.2.** Khảo sát môi trường AWS Learner Lab (`us-east-1`): trích xuất ARN `LabRole`, kiểm thử quyền thực tế đối với API Gateway, Lambda, S3, CloudTrail và CodeBuild; lập quy ước Tagging (`Project`, `Owner`) & phân bổ ngân sách Concurrency ($\le 10$). | 2.5h | `docs/architecture/tagging-and-lab-limits.md` + ảnh `aws sts get-caller-identity` |
 | | **T1.3.** Thiết kế & vẽ Sơ đồ kiến trúc tổng thể trên Draw.io (nhánh Ingress API Gateway, Lambda, S3 Hosting, CloudTrail & CI/CD Pipeline); đặc tả API Contract cho `POST /links`, `GET /{short_id}/stats` và quy tắc Validate/Sanitize URL. | 3.0h | `docs/architecture/architecture-diagram.drawio`/`.png`, phần 1 `api-contract.md` |
 | | **T1.4.** Cài đặt AWS CLI v2, SAM CLI, Python 3.12, Docker; dựng khung `template.yaml` nháp (`Parameters`, `Globals`, `Tags`) và kiểm thử `sam validate`. | 2.0h | Khung `template.yaml` (v0.1) |
@@ -193,7 +194,7 @@ flowchart LR
 | **Nguyễn Đặng Cao Tường**<br>*(`24110375`)* | **T2.4.** Khai báo IaC trong `template.yaml` cho nhóm tài nguyên **Data & TTL**: bảng DynamoDB `LinksTable` (`TimeToLiveSpecification` trên `ttl_expire`, `StreamSpecification: OLD_IMAGE`, Tags), `RedirectFunction` (`ReservedConc=4`) và `ArchiveExpiredLinkFunction` (`ReservedConc=1`, Event Source Mapping từ DynamoDB Stream) dùng `LabRole`. | 3.0h | Phần IaC DynamoDB, Streams & 2 hàm Lambda trong `template.yaml` |
 | | **T2.5.** Lập trình `backend/redirect.py` (Atomic Counter `clicks`, trả `301` + `Cache-Control: no-store`, kiểm tra tức thời `ttl_expire` & tombstone trả **`410 Gone`**, trả `404` nếu không tồn tại) và `backend/ttl_archive.py`; viết Unit Tests kiểm chứng đủ luồng `301`/`404`/`410`. | 3.0h | `redirect.py`, `ttl_archive.py` + Unit Tests Pass |
 | | **T2.6.** Hoàn thiện phần trang thống kê & hiển thị trạng thái `410 Expired` trên `frontend/`; trực tiếp chạy `sam deploy` thử nghiệm trên `us-east-1`, tạo link có TTL = 60 giây và chụp minh chứng DynamoDB TTL xóa bản ghi + HTTP **`410 Gone`** thực tế. | 2.5h | Giao diện thống kê hoàn chỉnh + ảnh minh chứng `410 Gone` & `TimeToLiveDeletedItemCount` |
-| | **Phối hợp kiểm thử & Họp nhóm Tuần 2:** Chạy Light Load Test kiểm chứng cơ chế Throttling ở mức Reserved Concurrency và kiểm tra chéo PR của Tiến. | 1.5h | Minh chứng Throttling trên CloudWatch + Worklog Tuần 2 |
+| | **Phối hợp kiểm thử & Họp nhóm Tuần 2:** Chạy Light Load Test kiểm chứng cơ chế Throttling ở mức Reserved Concurrency và kiểm tra chéo commit của Tiến. | 1.5h | Minh chứng Throttling trên CloudWatch + Worklog Tuần 2 |
 | | **Tổng cộng (Nguyễn Đặng Cao Tường)** | **10.0 giờ** | *(Đạt yêu cầu $\ge 8$h/tuần)* |
 
 #### ✅ Checklist nghiệm thu & Minh chứng Tuần 2
