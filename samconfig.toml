@@ -1,0 +1,20 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "serverless-url-shortener"
+region = "us-east-1"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.validate.parameters]
+lint = true
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+resolve_s3 = true
+s3_prefix = "serverless-url-shortener"
+parameter_overrides = "Environment=\"prod\" ProjectTag=\"ServerlessURLShortener\" OwnerTag=\"24110352_24110375\" DefaultTTLSeconds=86400 CreateConcurrency=2 RedirectConcurrency=4 StatsConcurrency=2 StreamConcurrency=1"
+tags = "Project=\"ServerlessURLShortener\" Owner=\"24110352_24110375\""

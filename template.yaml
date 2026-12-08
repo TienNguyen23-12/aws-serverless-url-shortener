@@ -1,0 +1,133 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Serverless URL Shortener Service (HCM-UTE Cloud Computing - HK1 2026-2027).
+  Draft v0.1 (Week 1 - T1.4): Parameterized Globals, Tags, Concurrency parameters,
+  and initial S3 Static Website resource skeleton for AWS Learner Lab (us-east-1).
+
+Parameters:
+  Environment:
+    Type: String
+    Default: prod
+    AllowedValues:
+      - dev
+      - prod
+    Description: Deployment environment name.
+
+  ProjectTag:
+    Type: String
+    Default: ServerlessURLShortener
+    Description: Mandatory Project tag for cost tracking and resource grouping.
+
+  OwnerTag:
+    Type: String
+    Default: "24110352_24110375"
+    Description: Student IDs of project owners (Nguyen Thanh Tien & Nguyen Dang Cao Tuong).
+
+  DefaultTTLSeconds:
+    Type: Number
+    Default: 86400
+    MinValue: 30
+    MaxValue: 2592000
+    Description: Default link lifetime in seconds (86400s = 24 hours; min 30s for TTL/410 demo).
+
+  # Lambda Reserved Concurrency Budget (Learner Lab limit <= 10; per-function <= 5; total = 9)
+  RedirectConcurrency:
+    Type: Number
+    Default: 4
+    MinValue: 1
+    MaxValue: 5
+    Description: Reserved concurrency for RedirectLink Lambda.
+
+  CreateConcurrency:
+    Type: Number
+    Default: 2
+    MinValue: 1
+    MaxValue: 5
+    Description: Reserved concurrency for CreateLink Lambda.
+
+  StatsConcurrency:
+    Type: Number
+    Default: 2
+    MinValue: 1
+    MaxValue: 5
+    Description: Reserved concurrency for GetStats Lambda.
+
+  StreamConcurrency:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    MaxValue: 5
+    Description: Reserved concurrency for ArchiveExpiredLink (DynamoDB Stream) Lambda.
+
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Email address for SNS CloudWatch Alarm notifications (used in Week 3).
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 128
+    # Note: Do NOT set ReservedConcurrentExecutions in Globals to avoid exceeding total <= 10.
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref Environment
+        DEFAULT_TTL_SECONDS: !Ref DefaultTTLSeconds
+    Tags:
+      Project: !Ref ProjectTag
+      Owner: !Ref OwnerTag
+      Environment: !Ref Environment
+
+Resources:
+  # S3 Static Website Hosting Bucket (Ingress & Frontend Tier - T1.4 skeleton)
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "url-shortener-frontend-${Environment}-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        BlockPublicPolicy: false
+        IgnorePublicAcls: false
+        RestrictPublicBuckets: false
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: index.html
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: PublicReadGetObject
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "arn:aws:s3:::${FrontendBucket}/*"
+
+  # TODO (T1.7 - Nguyen Dang Cao Tuong): Draft DynamoDB LinksTable (TTL + OLD_IMAGE Stream) & SNS Alert Topic
+  # TODO (Week 2 - Tien & Tuong): Explicit AWS::Serverless::Api (with Tags & CORS) and 4 Lambda Functions using LabRole
+  # TODO (Week 3 - Tien): AWS::CloudTrail::Trail + S3 Audit Bucket & CodeBuild/CodePipeline integration
+
+Outputs:
+  FrontendBucketName:
+    Description: S3 bucket name hosting static frontend
+    Value: !Ref FrontendBucket
+
+  WebsiteURL:
+    Description: S3 static website endpoint URL
+    Value: !GetAtt FrontendBucket.WebsiteURL
+
+  LabRoleArnPattern:
+    Description: Existing AWS Learner Lab execution role ARN used by all compute resources
+    Value: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
