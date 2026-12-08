@@ -1,0 +1,61 @@
+flowchart LR
+  user["Người dùng / Locust<br/>(100 Concurrent Users)"]
+
+  subgraph T1["1. Ingress & Static Web — Nguyễn Thành Tiến"]
+    s3web["Amazon S3 Static Website<br/>FrontendBucket<br/>index.html + app.js + style.css"]
+    apigw["Amazon API Gateway (Stage: Prod)<br/>CORS + Tags: Project, Owner<br/>POST /links · GET /{short_id} · GET /{short_id}/stats"]
+  end
+
+  subgraph T2["2. Compute — Lambda Python 3.12 · LabRole · Concurrency 9 ≤ 10"]
+    create["CreateLink (create.py)<br/>Reserved Concurrency: 2<br/>Validate & Sanitize"]
+    redirect["RedirectLink (redirect.py)<br/>Reserved Concurrency: 4<br/>301 / 404 / 410 Gone"]
+    stats["GetStats (stats.py)<br/>Reserved Concurrency: 2<br/>Read-only stats & TTL status"]
+    archive["ArchiveExpiredLink (ttl_archive.py)<br/>Reserved Concurrency: 1<br/>Stream REMOVE → Tombstone"]
+  end
+
+  subgraph T3["3. Data & TTL — Nguyễn Đặng Cao Tường"]
+    ddb[("Amazon DynamoDB: LinksTable<br/>PAY_PER_REQUEST<br/>PK: short_id · TTL: ttl_expire<br/>Stream: OLD_IMAGE")]
+  end
+
+  subgraph T4["4. Security & Auditing — Nguyễn Thành Tiến"]
+    trail["AWS CloudTrail<br/>Data Events: PutItem / UpdateItem"]
+    audit["S3 Audit Bucket<br/>Policy: cloudtrail.amazonaws.com"]
+  end
+
+  subgraph T6["6. Observability & Alerting — Nguyễn Đặng Cao Tường"]
+    cw["Amazon CloudWatch<br/>Logs + EMF metric TotalLinkClicks<br/>4 Alarms"]
+    sns["Amazon SNS Topic<br/>Email alert khi IN ALARM"]
+  end
+
+  subgraph T5["5. CI/CD — Nguyễn Thành Tiến · Role: LabRole"]
+    gh["GitHub Repository<br/>aws-serverless-url-shortener"]
+    cp["AWS CodePipeline<br/>Trigger on git push"]
+    cb["AWS CodeBuild (buildspec.yaml)<br/>pytest → sam build/deploy → s3 sync → integration test"]
+    iac["Unified IaC<br/>template.yaml + samconfig.toml"]
+  end
+
+  user -->|HTTPS| s3web
+  user -->|REST API| apigw
+  s3web -.->|Fetch API| apigw
+
+  apigw -->|POST /links| create
+  apigw -->|GET /short_id| redirect
+  apigw -->|GET /short_id/stats| stats
+
+  create -->|PutItem| ddb
+  redirect -->|UpdateItem| ddb
+  stats -->|GetItem| ddb
+  ddb -->|Stream REMOVE| archive
+  archive -.->|Tombstone| ddb
+
+  ddb -.->|Data Events| trail
+  trail -->|Audit Logs| audit
+
+  create -.->|Logs & EMF| cw
+  redirect -.->|Logs & EMF| cw
+  stats -.->|Logs & EMF| cw
+  cw -->|Threshold Breached| sns
+
+  gh -->|Source| cp
+  cp -->|Build & Test| cb
+  cb -->|Deploy| iac

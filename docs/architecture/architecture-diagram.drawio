@@ -1,0 +1,153 @@
+<mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36">
+  <diagram name="Trang-1" id="sMUJVF8Qk8x0us3DURYS">
+    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-42" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#232F3E;strokeColor=#232F3E;fontColor=#FFFFFF;fontStyle=1;fontSize=15;align=center;" value="SERVERLESS URL SHORTENER ARCHITECTURE (AWS Learner Lab - us-east-1 | LabRole | Tags: Project = ServerlessURLShortener, Owner = 24110352_24110375)" vertex="1">
+          <mxGeometry height="46" width="1580" x="30" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-43" parent="1" style="swimlane;startSize=28;fillColor=#F5F8FA;strokeColor=#3B82F6;fontColor=#1E3A8A;fontStyle=1;fontSize=12;rounded=1;" value="Ingress &amp; Static Web Tier" vertex="1">
+          <mxGeometry height="365" width="530" x="30" y="88" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-44" parent="8G4Bxf7TsA-69duLgMjg-43" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontStyle=1;fontSize=11;" value="Người dùng / Locust&#xa;(100 Concurrent Users)" vertex="1">
+          <mxGeometry height="72" width="155" x="22" y="145" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-45" parent="8G4Bxf7TsA-69duLgMjg-43" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontStyle=1;fontSize=11;" value="Amazon S3 Static Website&#xa;(FrontendBucket)&#xa;index.html + app.js + style.css" vertex="1">
+          <mxGeometry height="82" width="245" x="255" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-46" parent="8G4Bxf7TsA-69duLgMjg-43" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE7F3;strokeColor=#DB2777;fontStyle=1;fontSize=11;" value="Amazon API Gateway (Stage: Prod)&#xa;CORS Enabled | Tags: Project, Owner&#xa;POST /links | GET /{short_id}&#xa;GET /{short_id}/stats" vertex="1">
+          <mxGeometry height="105" width="265" x="245" y="215" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-47" edge="1" parent="8G4Bxf7TsA-69duLgMjg-43" source="8G4Bxf7TsA-69duLgMjg-44" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#16A34A;exitX=0.75;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="8G4Bxf7TsA-69duLgMjg-45" value="HTTPS">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-48" edge="1" parent="8G4Bxf7TsA-69duLgMjg-43" source="8G4Bxf7TsA-69duLgMjg-44" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#DB2777;entryX=0;entryY=0.5;entryDx=0;entryDy=0;exitX=0.75;exitY=1;exitDx=0;exitDy=0;" target="8G4Bxf7TsA-69duLgMjg-46" value="REST API">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="240" y="272" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-49" edge="1" parent="8G4Bxf7TsA-69duLgMjg-43" source="8G4Bxf7TsA-69duLgMjg-45" style="endArrow=classic;html=1;rounded=0;dashed=1;strokeWidth=1.5;strokeColor=#475569;" target="8G4Bxf7TsA-69duLgMjg-46" value="Fetch API">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-50" parent="1" style="swimlane;startSize=28;fillColor=#FFFBEB;strokeColor=#D97706;fontColor=#92400E;fontStyle=1;fontSize=12;rounded=1;" value="Compute Tier — Lambda (Python 3.12 | LabRole | Conc = 9 &lt;= 10)" vertex="1">
+          <mxGeometry height="365" width="440" x="605" y="88" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-51" parent="8G4Bxf7TsA-69duLgMjg-50" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontStyle=1;fontSize=11;" value="Lambda: CreateLink (create.py)&#xa;Reserved Concurrency: 2&#xa;Validate &amp; Sanitize (&lt;=2048, no private IP)" vertex="1">
+          <mxGeometry height="66" width="380" x="30" y="45" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-52" parent="8G4Bxf7TsA-69duLgMjg-50" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontStyle=1;fontSize=11;" value="Lambda: RedirectLink (redirect.py)&#xa;Reserved Concurrency: 4&#xa;301 Redirect / 404 / 410 Gone + EMF Metric" vertex="1">
+          <mxGeometry height="66" width="380" x="30" y="126" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-53" parent="8G4Bxf7TsA-69duLgMjg-50" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontStyle=1;fontSize=11;" value="Lambda: GetStats (stats.py)&#xa;Reserved Concurrency: 2&#xa;Read-only stats &amp; TTL expiry status" vertex="1">
+          <mxGeometry height="62" width="380" x="30" y="207" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-54" parent="8G4Bxf7TsA-69duLgMjg-50" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;fontStyle=1;fontSize=11;" value="Lambda: ArchiveExpiredLink (ttl_archive.py)&#xa;Reserved Concurrency: 1&#xa;Trigger: DynamoDB Stream (REMOVE -&gt; Tombstone)" vertex="1">
+          <mxGeometry height="66" width="380" x="30" y="284" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-80" edge="1" parent="8G4Bxf7TsA-69duLgMjg-50" source="8G4Bxf7TsA-69duLgMjg-56" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#EA580C;exitX=0.145;exitY=1;exitDx=0;exitDy=-4.06;exitPerimeter=0;" value="Stream (REMOVE)">
+          <mxGeometry relative="1" x="-0.0011" as="geometry">
+            <Array as="points">
+              <mxPoint x="410" y="317" />
+            </Array>
+            <mxPoint x="638.3333333333333" y="180" as="sourcePoint" />
+            <mxPoint x="410" y="317" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-55" parent="1" style="swimlane;startSize=28;fillColor=#EFF6FF;strokeColor=#2563EB;fontColor=#1E40AF;fontStyle=1;fontSize=12;rounded=1;" value="Data &amp; TTL Tier " vertex="1">
+          <mxGeometry height="365" width="515" x="1095" y="88" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-56" parent="8G4Bxf7TsA-69duLgMjg-55" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontStyle=1;fontSize=11;" value="Amazon DynamoDB: LinksTable&#xa;BillingMode: PAY_PER_REQUEST&#xa;PK: short_id (S) | TTL: ttl_expire (N)&#xa;Stream: OLD_IMAGE (bắt sự kiện xóa TTL)" vertex="1">
+          <mxGeometry height="125" width="275" x="120" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-57" parent="8G4Bxf7TsA-69duLgMjg-55" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#60A5FA;dashed=1;fontSize=11;align=left;spacingLeft=10;" value="Cơ chế 410 Gone (2 lớp):&#xa;1) Kiểm tra tức thời now &gt;= ttl_expire&#xa;2) DynamoDB Stream -&gt; ArchiveExpiredLink&#xa;   lưu bản ghi Tombstone sau khi TTL xóa vật lý" vertex="1">
+          <mxGeometry height="105" width="365" x="95" y="232" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-58" parent="1" style="swimlane;startSize=28;fillColor=#FEF2F2;strokeColor=#DC2626;fontColor=#991B1B;fontStyle=1;fontSize=12;rounded=1;" value="Security &amp; Auditing Tier" vertex="1">
+          <mxGeometry height="215" width="560" x="30" y="500" as="geometry">
+            <mxRectangle height="30" width="380" x="30" y="500" as="alternateBounds" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-59" parent="8G4Bxf7TsA-69duLgMjg-58" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontStyle=1;fontSize=11;" value="AWS CloudTrail&#xa;Data Events: DynamoDB&#xa;PutItem (create) &amp;&#xa;UpdateItem (redirect)" vertex="1">
+          <mxGeometry height="105" width="205" x="25" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-60" parent="8G4Bxf7TsA-69duLgMjg-58" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontStyle=1;fontSize=11;" value="Amazon S3 Audit Bucket&#xa;Policy: cloudtrail.amazonaws.com&#xa;Lưu Audit Logs &amp;&#xa;SAM Artifacts" vertex="1">
+          <mxGeometry height="105" width="210" x="325" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-61" edge="1" parent="8G4Bxf7TsA-69duLgMjg-58" source="8G4Bxf7TsA-69duLgMjg-59" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#DC2626;" target="8G4Bxf7TsA-69duLgMjg-60" value="Audit Logs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-62" parent="1" style="swimlane;startSize=28;fillColor=#F3E8FF;strokeColor=#7C3AED;fontColor=#5B21B6;fontStyle=1;fontSize=12;rounded=1;" value="CI/CD Pipeline Tier (Role: LabRole)" vertex="1">
+          <mxGeometry height="200" width="1050" x="30" y="745" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-63" parent="8G4Bxf7TsA-69duLgMjg-62" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#475569;fontStyle=1;fontSize=11;" value="GitHub Repository&#xa;aws-serverless-url-shortener&#xa;(main / develop)" vertex="1">
+          <mxGeometry height="100" width="185" x="15" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-64" parent="8G4Bxf7TsA-69duLgMjg-62" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontStyle=1;fontSize=11;" value="AWS CodePipeline&#xa;Trigger on git push&#xa;Service Role: LabRole" vertex="1">
+          <mxGeometry height="100" width="180" x="260" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-65" parent="8G4Bxf7TsA-69duLgMjg-62" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DDD6FE;strokeColor=#6D28D9;fontStyle=1;fontSize=11;align=left;spacingLeft=10;" value="AWS CodeBuild (buildspec.yaml)&#xa;1. pytest tests/unit&#xa;2. sam build &amp; sam deploy (template.yaml)&#xa;3. aws s3 sync frontend/&#xa;4. pytest tests/integration" vertex="1">
+          <mxGeometry height="120" width="290" x="540" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-66" parent="8G4Bxf7TsA-69duLgMjg-62" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#64748B;fontStyle=1;fontSize=11;" value="Unified IaC&#xa;template.yaml&#xa;samconfig.toml" vertex="1">
+          <mxGeometry height="100" width="135" x="900" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-67" edge="1" parent="8G4Bxf7TsA-69duLgMjg-62" source="8G4Bxf7TsA-69duLgMjg-63" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#7C3AED;" target="8G4Bxf7TsA-69duLgMjg-64" value="Source">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-68" edge="1" parent="8G4Bxf7TsA-69duLgMjg-62" source="8G4Bxf7TsA-69duLgMjg-64" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#7C3AED;" target="8G4Bxf7TsA-69duLgMjg-65" value="Build &amp; Test">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-69" edge="1" parent="8G4Bxf7TsA-69duLgMjg-62" source="8G4Bxf7TsA-69duLgMjg-65" style="endArrow=classic;html=1;rounded=0;dashed=1;strokeWidth=1.5;strokeColor=#64748B;" target="8G4Bxf7TsA-69duLgMjg-66" value="Deploy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-70" parent="1" style="swimlane;startSize=28;fillColor=#ECFDF5;strokeColor=#059669;fontColor=#065F46;fontStyle=1;fontSize=12;rounded=1;" value="Observability &amp; Alerting Tier " vertex="1">
+          <mxGeometry height="445" width="515" x="1095" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-71" parent="8G4Bxf7TsA-69duLgMjg-70" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D1FAE5;strokeColor=#059669;fontStyle=1;fontSize=11;" value="Amazon CloudWatch&#xa;- Logs &amp; EMF Custom Metric (TotalLinkClicks)&#xa;- 4 Alarms: LambdaErrors, APIGW 4xx,&#xa;  APIGW 5xx, DDB WriteThrottle" vertex="1">
+          <mxGeometry height="115" width="395" x="60" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-72" parent="8G4Bxf7TsA-69duLgMjg-70" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;fontStyle=1;fontSize=11;" value="Amazon SNS Topic&#xa;(AlertEmail Subscription)&#xa;Gửi Email cảnh báo tức thì khi IN ALARM" vertex="1">
+          <mxGeometry height="95" width="305" x="105" y="275" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-73" edge="1" parent="8G4Bxf7TsA-69duLgMjg-70" source="8G4Bxf7TsA-69duLgMjg-71" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#D97706;" target="8G4Bxf7TsA-69duLgMjg-72" value="Threshold Breached">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-74" edge="1" parent="1" source="8G4Bxf7TsA-69duLgMjg-46" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#D97706;entryX=0;entryY=0.5;entryDx=0;entryDy=0;exitX=0.75;exitY=0;exitDx=0;exitDy=0;" target="8G4Bxf7TsA-69duLgMjg-51" value="POST /links">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-75" edge="1" parent="1" source="8G4Bxf7TsA-69duLgMjg-46" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#D97706;exitX=0.987;exitY=0.065;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="8G4Bxf7TsA-69duLgMjg-52" value="GET /{short_id}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-76" edge="1" parent="1" source="8G4Bxf7TsA-69duLgMjg-46" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#D97706;exitX=1;exitY=0.75;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="8G4Bxf7TsA-69duLgMjg-53" value="GET /{short_id}/stats">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-77" edge="1" parent="1" source="8G4Bxf7TsA-69duLgMjg-51" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#2563EB;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="8G4Bxf7TsA-69duLgMjg-56" value="PutItem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-78" edge="1" parent="1" source="8G4Bxf7TsA-69duLgMjg-52" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#2563EB;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="8G4Bxf7TsA-69duLgMjg-56" value="UpdateItem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-79" edge="1" parent="1" source="8G4Bxf7TsA-69duLgMjg-53" style="endArrow=classic;html=1;rounded=0;strokeWidth=2;strokeColor=#2563EB;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="8G4Bxf7TsA-69duLgMjg-56" value="GetItem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-81" edge="1" parent="1" source="8G4Bxf7TsA-69duLgMjg-56" style="endArrow=classic;html=1;rounded=0;dashed=1;strokeWidth=1.5;strokeColor=#DC2626;entryX=0.25;entryY=0;entryDx=0;entryDy=0;" target="8G4Bxf7TsA-69duLgMjg-59" value="Data Events (PutItem / UpdateItem)">
+          <mxGeometry relative="1" x="-0.0544" as="geometry">
+            <Array as="points">
+              <mxPoint x="1070" y="210" />
+              <mxPoint x="1070" y="476" />
+              <mxPoint x="106.25" y="470" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="8G4Bxf7TsA-69duLgMjg-82" edge="1" parent="1" source="8G4Bxf7TsA-69duLgMjg-50" style="endArrow=classic;html=1;rounded=0;dashed=1;strokeWidth=1.5;strokeColor=#059669;" target="8G4Bxf7TsA-69duLgMjg-71" value="Logs &amp; EMF Metrics">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="825" y="628" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

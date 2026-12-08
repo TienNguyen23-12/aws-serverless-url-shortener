@@ -42,8 +42,7 @@ aws-serverless-url-shortener/
 │   ├── ROADMAP.md           # Lộ trình thực hiện 4 tuần
 │   ├── architecture/        # Sơ đồ Draw.io (.drawio + .png), API Contract, DB Schema, Tagging/Limits
 │   ├── evidence/            # Ảnh chụp màn hình minh chứng theo tuần (week1 -> week4)
-│   ├── worklogs/            # Nhật ký làm việc hằng tuần (worklog-week1.md -> worklog-week4.md)
-│   └── ai-usage-log.md      # Nhật ký minh bạch việc tham khảo AI
+│   └── worklogs/            # Nhật ký làm việc hằng tuần (worklog-week1.md -> worklog-week4.md)
 ├── template.yaml            # AWS SAM template duy nhất, tham số hóa toàn bộ stack
 └── samconfig.toml           # Cấu hình triển khai AWS SAM CLI (us-east-1, Tags)
 ```
@@ -57,4 +56,3 @@ aws-serverless-url-shortener/
 - **Sơ đồ kiến trúc:** [`docs/architecture/architecture-diagram.png`](./docs/architecture/architecture-diagram.png) ([nguồn Draw.io](./docs/architecture/architecture-diagram.drawio))
 - **Đặc tả API (RESTful Contract):** [`docs/architecture/api-contract.md`](./docs/architecture/api-contract.md)
 - **Worklog Tuần 1:** [`docs/worklogs/worklog-week1.md`](./docs/worklogs/worklog-week1.md)
-- **Nhật ký sử dụng AI:** [`docs/ai-usage-log.md`](./docs/ai-usage-log.md)

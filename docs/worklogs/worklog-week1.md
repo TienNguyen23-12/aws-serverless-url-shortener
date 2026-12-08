@@ -39,12 +39,14 @@
 
 - **[T1.1] Khởi tạo Git Repository, cấu trúc dự án và nhật ký theo dõi (`1.5 giờ`):**
   - Thiết lập cấu trúc thư mục chuẩn (`backend/common/`, `frontend/`, `tests/unit/`, `tests/integration/`, `tests/load/`, `cicd/`, `scripts/`, `docs/`), cấu hình [`.gitignore`](../../.gitignore) chặn thư mục build `.aws-sam/` và khóa xác thực AWS.
-  - Khởi tạo lộ trình [`docs/ROADMAP.md`](../ROADMAP.md), nhật ký tuần [`docs/worklogs/worklog-week1.md`](./worklog-week1.md), nhật ký AI [`docs/ai-usage-log.md`](../ai-usage-log.md) và [`README.md`](../../README.md).
+  - Khởi tạo lộ trình [`docs/ROADMAP.md`](../ROADMAP.md), nhật ký tuần [`docs/worklogs/worklog-week1.md`](./worklog-week1.md) và [`README.md`](../../README.md).
 - **[T1.2] Khảo sát AWS Learner Lab, quyền `LabRole` (API GW/S3/CloudTrail/CodeBuild) & quy ước Tagging (`2.5 giờ`):**
   - Tổng hợp phạm vi quyền thực tế của `LabRole` đối với API Gateway, Lambda, S3, CloudTrail và CodeBuild tại region `us-east-1`.
   - Xây dựng tài liệu quy ước gắn thẻ (`Project = ServerlessURLShortener`, `Owner = 24110352_24110375`) và phân bổ ngân sách Lambda Reserved Concurrency tổng $= 9 \le 10$ (`Redirect=4, Create=2, Stats=2, TTLStream=1`).
   - Tài liệu đầu ra: [`docs/architecture/tagging-and-lab-limits.md`](../architecture/tagging-and-lab-limits.md).
-  - Minh chứng kết nối CLI (`aws sts get-caller-identity`): [`docs/evidence/week1/sts-caller-identity-tien.png`](../evidence/week1/sts-caller-identity-tien.png) *(cần chạy lệnh khi mở phiên AWS Learner Lab và chụp màn hình bổ sung)*.
+  - Minh chứng kết nối CLI (`aws sts get-caller-identity`): [`docs/evidence/week1/sts-caller-identity.jpg`](../evidence/week1/sts-caller-identity.jpg).
+  - Minh chứng gắn thẻ S3 bucket (`Project`, `Owner`; bucket thử đã xóa sau khi chụp): [`docs/evidence/week1/s3-bucket-tags.jpg`](../evidence/week1/s3-bucket-tags.jpg).
+  - *Ghi chú:* Cả hai ảnh được chụp trên máy của Nguyễn Đặng Cao Tường vì nhóm chỉ chạy **một tài khoản AWS Learner Lab** (Account `735566488943`).
 - **[T1.3] Vẽ Sơ đồ kiến trúc (nhánh Ingress/Audit/CI-CD) & Đặc tả API `create`/`stats` (`3.0 giờ`):**
   - Vẽ sơ đồ kiến trúc trên Draw.io cho luồng API Gateway, Lambda, S3 Hosting, CloudTrail và CI/CD Pipeline.
   - Đặc tả Request/Response và bộ quy tắc Validate/Sanitize URL đầu vào (`http/https`, độ dài $\le 2048$, chặn private IP/loopback) cho `POST /links` và `GET /{short_id}/stats`.
@@ -61,7 +63,7 @@
 
 - **[T1.5] Khảo sát dịch vụ DynamoDB (TTL, Streams) & CloudWatch/SNS trên AWS Learner Lab (`2.5 giờ`):**
   - Kiểm tra kết nối AWS Learner Lab (`us-east-1`), khảo sát giới hạn thực tế của `LabRole` đối với DynamoDB Streams (`OLD_IMAGE`), CloudWatch Alarms và SNS Topic.
-  - Minh chứng kết nối CLI (`aws sts get-caller-identity`): [`docs/evidence/week1/sts-caller-identity-tuong.png`](../evidence/week1/sts-caller-identity-tuong.png).
+  - Minh chứng kết nối CLI (`aws sts get-caller-identity`): [`docs/evidence/week1/sts-caller-identity.jpg`](../evidence/week1/sts-caller-identity.jpg) *(dùng chung với T1.2 vì nhóm chỉ chạy một tài khoản Learner Lab)*.
 - **[T1.6] Thiết kế DynamoDB Schema (`410 Gone` TTL), API `redirect` & bổ sung Sơ đồ kiến trúc (`3.0 giờ`):**
   - Thiết kế bảng `LinksTable` với thuộc tính `ttl_expire` (Unix epoch) kết hợp bản ghi dấu vết (tombstone qua DynamoDB Streams) giúp phân biệt chính xác `404 Not Found` với **`410 Gone`**.
   - Hoàn thiện đặc tả endpoint `GET /{short_id}` (`301`, `404`, `410 Gone`, `Cache-Control: no-store`) trong `api-contract.md` và bổ sung luồng Data/TTL/Observability vào sơ đồ Draw.io.
@@ -80,7 +82,6 @@
 ## 4. MINH CHỨNG & QUẢN LÝ TÀI NGUYÊN CUỐI TUẦN 1
 
 - [ ] Tất cả ảnh chụp màn hình trong [`docs/evidence/week1/`](../evidence/week1/) đã hiển thị rõ **`Account ID`**, **`Region: us-east-1`** và **thời gian thực tế**.
-- [x] Đã cập nhật các hạng mục có tham khảo AI trong Tuần 1 vào [`docs/ai-usage-log.md`](../ai-usage-log.md).
 - [ ] **Dọn dẹp tài nguyên (Resource Cleanup):** Đã kiểm tra trên AWS Console và xóa toàn bộ stack/bucket thử nghiệm nháp sau buổi thực hành (Chi phí phát sinh Tuần 1: `$0.00` / `<điền số thực tế>`).
 
 ---
