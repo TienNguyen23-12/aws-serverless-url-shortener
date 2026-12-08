@@ -1,0 +1,159 @@
+<mxfile host="app.diagrams.net" agent="Antigravity" version="24.7.17">
+  <diagram id="data-observability-pillar" name="Data-TTL-and-Observability-Tuong">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="850" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Banner -->
+        <mxCell id="title" value="Serverless URL Shortener - Nhanh Data/TTL va Observability (Nguyen Dang Cao Tuong - 24110375)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;fontColor=#1A237E;" vertex="1" parent="1">
+          <mxGeometry x="220" y="20" width="960" height="35" as="geometry" />
+        </mxCell>
+
+        <!-- Group 1: Data & TTL Pillar -->
+        <mxCell id="grp_data" value="Tru cot 2A: Serverless Data, Atomic Counter &amp; 410 Gone TTL Pipeline (Region: us-east-1 | Role: LabRole)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#F3F6FD;strokeColor=#3F51B5;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fontStyle=1;fontSize=13;fontColor=#283593;" vertex="1" parent="1">
+          <mxGeometry x="40" y="75" width="1320" height="330" as="geometry" />
+        </mxCell>
+
+        <!-- Entry Point from Ingress -->
+        <mxCell id="apigw_in" value="API Gateway (Prod)&#xa;GET /{short_id}&#xa;(Tu nhanh Ingress cua Tien)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4EC;strokeColor=#C2185B;strokeWidth=2;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="165" width="190" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Lambda RedirectLink -->
+        <mxCell id="fn_redirect" value="AWS Lambda&#xa;RedirectLink&#xa;Reserved Conc: 4&#xa;301 / 404 / 410 Gone&#xa;EMF Metric: TotalLinkClicks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E65100;strokeWidth=2;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="155" width="220" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- DynamoDB LinksTable -->
+        <mxCell id="ddb_table" value="Amazon DynamoDB&#xa;LinksTable (PAY_PER_REQUEST)&#xa;PK: short_id (S)&#xa;TTL Attribute: ttl_expire (N)&#xa;Status: ACTIVE | EXPIRED (Tombstone)&#xa;Tags: Project / Owner" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#E8EAF6;strokeColor=#1A237E;strokeWidth=2;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="660" y="135" width="250" height="145" as="geometry" />
+        </mxCell>
+
+        <!-- DynamoDB Streams -->
+        <mxCell id="ddb_stream" value="DynamoDB Streams&#xa;StreamViewType: OLD_IMAGE&#xa;Filter: REMOVE by TTL&#xa;(dynamodb.amazonaws.com)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E3F2FD;strokeColor=#1565C0;strokeWidth=2;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="125" width="220" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- Lambda ArchiveExpiredLink -->
+        <mxCell id="fn_ttl" value="AWS Lambda&#xa;ArchiveExpiredLink&#xa;Reserved Conc: 1&#xa;Loc OLD_IMAGE.status == ACTIVE&#xa;Ghi Tombstone (status = EXPIRED)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF3E0;strokeColor=#E65100;strokeWidth=2;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="270" width="220" height="105" as="geometry" />
+        </mxCell>
+
+        <!-- Edges in Group 1 -->
+        <mxCell id="e1" value="Invoke" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#37474F;strokeWidth=2;fontSize=11;" edge="1" parent="1" source="apigw_in" target="fn_redirect">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e2" value="Atomic UpdateItem&#xa;(ADD clicks 1 + ALL_OLD)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1A237E;strokeWidth=2;fontSize=11;" edge="1" parent="1" source="fn_redirect" target="ddb_table">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e3" value="TTL REMOVE" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1565C0;strokeWidth=2;fontSize=11;" edge="1" parent="1" source="ddb_table" target="ddb_stream">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e4" value="Event Source Mapping" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#E65100;strokeWidth=2;fontSize=11;" edge="1" parent="1" source="ddb_stream" target="fn_ttl">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e5" value="PutItem Tombstone&#xa;(khong dat ttl_expire)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2E7D32;strokeWidth=2;dashed=1;fontSize=11;" edge="1" parent="1" source="fn_ttl" target="ddb_table">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="785" y="322" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Group 2: Observability & Alerting Pillar -->
+        <mxCell id="grp_obs" value="Tru cot 2B: Automated Monitoring, CloudWatch Alarms &amp; SNS Alerting" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#FFF8E1;strokeColor=#F57F17;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fontStyle=1;fontSize=13;fontColor=#E65100;" vertex="1" parent="1">
+          <mxGeometry x="40" y="445" width="1320" height="350" as="geometry" />
+        </mxCell>
+
+        <!-- CloudWatch Logs & EMF -->
+        <mxCell id="cw_metrics" value="Amazon CloudWatch&#xa;Logs + EMF Custom Metrics&#xa;(TotalLinkClicks, Latency,&#xa;Throttles, Errors)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E5F5;strokeColor=#6A1B9A;strokeWidth=2;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="90" y="555" width="230" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- 4 CloudWatch Alarms -->
+        <mxCell id="alarm_lambda" value="Alarm 1: LambdaErrorsAlarm&#xa;Metric: Lambda Errors (Sum)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="430" y="485" width="260" height="55" as="geometry" />
+        </mxCell>
+
+        <mxCell id="alarm_4xx" value="Alarm 2: ApiGateway4xxAlarm&#xa;Metric: API GW 4XXError (Sum)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="430" y="555" width="260" height="55" as="geometry" />
+        </mxCell>
+
+        <mxCell id="alarm_5xx" value="Alarm 3: ApiGateway5xxAlarm&#xa;Metric: API GW 5XXError (Sum)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="430" y="625" width="260" height="55" as="geometry" />
+        </mxCell>
+
+        <mxCell id="alarm_ddb" value="Alarm 4: DynamoDBWriteThrottleAlarm&#xa;Metric: WriteThrottleEvents (Sum)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEBEE;strokeColor=#C62828;strokeWidth=1.5;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="430" y="695" width="260" height="55" as="geometry" />
+        </mxCell>
+
+        <!-- SNS Topic -->
+        <mxCell id="sns_topic" value="Amazon SNS Topic&#xa;AlertTopic&#xa;(Parameterized AlertEmail)&#xa;Tags: Project / Owner" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE4EC;strokeColor=#AD1457;strokeWidth=2;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="810" y="560" width="230" height="105" as="geometry" />
+        </mxCell>
+
+        <!-- Email Subscriber -->
+        <mxCell id="email_sub" value="Email Canh Bao Tu Dong&#xa;(Thanh vien nhom&#xa;Tien &amp; Tuong)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F5E9;strokeColor=#2E7D32;strokeWidth=2;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="570" width="180" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- Cross-group Metrics Edges -->
+        <mxCell id="e6" value="EMF Logs &amp; Metrics" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6A1B9A;strokeWidth=1.5;dashed=1;fontSize=11;" edge="1" parent="1" source="fn_redirect" target="cw_metrics">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="425" />
+              <mxPoint x="205" y="425" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e7" value="DDB Metrics (WriteThrottleEvents)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6A1B9A;strokeWidth=1.5;dashed=1;fontSize=11;" edge="1" parent="1" source="ddb_table" target="cw_metrics">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="700" y="425" />
+              <mxPoint x="205" y="425" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- CW to Alarms -->
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C62828;strokeWidth=1.5;" edge="1" parent="1" source="cw_metrics" target="alarm_lambda">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C62828;strokeWidth=1.5;" edge="1" parent="1" source="cw_metrics" target="alarm_4xx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C62828;strokeWidth=1.5;" edge="1" parent="1" source="cw_metrics" target="alarm_5xx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#C62828;strokeWidth=1.5;" edge="1" parent="1" source="cw_metrics" target="alarm_ddb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Alarms to SNS -->
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#AD1457;strokeWidth=1.5;" edge="1" parent="1" source="alarm_lambda" target="sns_topic">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#AD1457;strokeWidth=1.5;" edge="1" parent="1" source="alarm_4xx" target="sns_topic">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#AD1457;strokeWidth=1.5;" edge="1" parent="1" source="alarm_5xx" target="sns_topic">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#AD1457;strokeWidth=1.5;" edge="1" parent="1" source="alarm_ddb" target="sns_topic">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- SNS to Email -->
+        <mxCell id="e16" value="IN ALARM&#xa;Notification" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2E7D32;strokeWidth=2;fontSize=11;" edge="1" parent="1" source="sns_topic" target="email_sub">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
