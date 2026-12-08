@@ -4,6 +4,7 @@ Description: >
   Serverless URL Shortener Service (HCM-UTE Cloud Computing - HK1 2026-2027).
   Draft v0.1 (Week 1 - T1.4): Parameterized Globals, Tags, Concurrency parameters,
   and initial S3 Static Website resource skeleton for AWS Learner Lab (us-east-1).
+  T1.7 (Tuong): DynamoDB LinksTable (TTL + OLD_IMAGE Stream) and SNS AlertTopic.
 
 Parameters:
   Environment:
@@ -63,7 +64,35 @@ Parameters:
   AlertEmail:
     Type: String
     Default: ""
-    Description: Email address for SNS CloudWatch Alarm notifications (used in Week 3).
+    Description: Email address for SNS CloudWatch Alarm notifications (used in Week 3). The recipient must confirm the subscription email manually.
+
+  # DynamoDB capacity mode (T1.7 - Tuong). PAY_PER_REQUEST by default; PROVISIONED with low capacity
+  # (e.g. 1 WCU) is used to reproduce WriteThrottleEvents for the Week 3 alarm test and the Week 4 cost comparison.
+  DynamoDBBillingMode:
+    Type: String
+    Default: PAY_PER_REQUEST
+    AllowedValues:
+      - PAY_PER_REQUEST
+      - PROVISIONED
+    Description: Capacity mode for LinksTable.
+
+  ProvisionedReadCapacity:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    MaxValue: 50
+    Description: RCU used only when DynamoDBBillingMode is PROVISIONED.
+
+  ProvisionedWriteCapacity:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    MaxValue: 50
+    Description: WCU used only when DynamoDBBillingMode is PROVISIONED.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  IsProvisionedMode: !Equals [!Ref DynamoDBBillingMode, "PROVISIONED"]
 
 Globals:
   Function:
@@ -115,7 +144,59 @@ Resources:
             Action: s3:GetObject
             Resource: !Sub "arn:aws:s3:::${FrontendBucket}/*"
 
-  # TODO (T1.7 - Nguyen Dang Cao Tuong): Draft DynamoDB LinksTable (TTL + OLD_IMAGE Stream) & SNS Alert Topic
+  # DynamoDB LinksTable (Data tier - T1.7, Nguyen Dang Cao Tuong).
+  # No TableName: let CloudFormation generate it (a fixed name blocks replacement updates). Lambdas read it via !Ref LinksTable.
+  # No SSESpecification: DynamoDB encrypts at rest with an AWS owned key (free). SSEEnabled: true would switch to an
+  # AWS managed KMS key and incur KMS charges.
+  LinksTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: !Ref DynamoDBBillingMode
+      AttributeDefinitions:
+        - AttributeName: short_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: short_id
+          KeyType: HASH
+      ProvisionedThroughput: !If
+        - IsProvisionedMode
+        - ReadCapacityUnits: !Ref ProvisionedReadCapacity
+          WriteCapacityUnits: !Ref ProvisionedWriteCapacity
+        - !Ref AWS::NoValue
+      TimeToLiveSpecification:
+        AttributeName: ttl_expire
+        Enabled: true
+      StreamSpecification:
+        StreamViewType: OLD_IMAGE
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  # SNS Topic for CloudWatch Alarm notifications (Observability tier - T1.7). The 4 alarms are added in Week 3.
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: URLShortener-CloudWatch-Alerts
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  AlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
   # TODO (Week 2 - Tien & Tuong): Explicit AWS::Serverless::Api (with Tags & CORS) and 4 Lambda Functions using LabRole
   # TODO (Week 3 - Tien): AWS::CloudTrail::Trail + S3 Audit Bucket & CodeBuild/CodePipeline integration
 
@@ -127,6 +208,22 @@ Outputs:
   WebsiteURL:
     Description: S3 static website endpoint URL
     Value: !GetAtt FrontendBucket.WebsiteURL
+
+  LinksTableName:
+    Description: DynamoDB table name for shortened links and 410 Gone tombstones
+    Value: !Ref LinksTable
+
+  LinksTableArn:
+    Description: ARN of LinksTable
+    Value: !GetAtt LinksTable.Arn
+
+  LinksTableStreamArn:
+    Description: DynamoDB Stream ARN (OLD_IMAGE) used to trigger the ArchiveExpiredLink Lambda
+    Value: !GetAtt LinksTable.StreamArn
+
+  AlertTopicArn:
+    Description: SNS Topic ARN receiving CloudWatch Alarm notifications
+    Value: !Ref AlertTopic
 
   LabRoleArnPattern:
     Description: Existing AWS Learner Lab execution role ARN used by all compute resources
