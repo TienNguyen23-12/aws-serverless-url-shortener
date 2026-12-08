@@ -64,16 +64,20 @@
 - **[T1.5] Khảo sát dịch vụ DynamoDB (TTL, Streams) & CloudWatch/SNS trên AWS Learner Lab (`2.5 giờ`):**
   - Kiểm tra kết nối AWS Learner Lab (`us-east-1`), khảo sát giới hạn thực tế của `LabRole` đối với DynamoDB Streams (`OLD_IMAGE`), CloudWatch Alarms và SNS Topic.
   - Minh chứng kết nối CLI (`aws sts get-caller-identity`): [`docs/evidence/week1/sts-caller-identity.jpg`](../evidence/week1/sts-caller-identity.jpg) *(dùng chung với T1.2 vì nhóm chỉ chạy một tài khoản Learner Lab)*.
+  - Ảnh minh chứng riêng có thời gian chụp trên máy Tường: [`docs/evidence/week1/sts-caller-identity-tuong.png`](../evidence/week1/sts-caller-identity-tuong.png).
+  - Ngày 08/12/2026 đã tạo thử bảng DynamoDB (TTL + Stream `OLD_IMAGE`), SNS Topic và CloudWatch Alarm trên `us-east-1`, không gặp `AccessDenied`, rồi xóa sạch tài nguyên thử. Chi tiết và danh sách ảnh: [`docs/architecture/learner-lab-service-check-tuong.md`](../architecture/learner-lab-service-check-tuong.md).
+  - Nhóm chỉ chạy một tài khoản Learner Lab nên Tường chụp hộ trên máy mình ảnh S3 bucket có tag cho T1.2 của Tiến (ảnh `s3-bucket-tags.jpg`).
 - **[T1.6] Thiết kế DynamoDB Schema (`410 Gone` TTL), API `redirect` & bổ sung Sơ đồ kiến trúc (`3.0 giờ`):**
   - Thiết kế bảng `LinksTable` với thuộc tính `ttl_expire` (Unix epoch) kết hợp bản ghi dấu vết (tombstone qua DynamoDB Streams) giúp phân biệt chính xác `404 Not Found` với **`410 Gone`**.
   - Hoàn thiện đặc tả endpoint `GET /{short_id}` (`301`, `404`, `410 Gone`, `Cache-Control: no-store`) trong `api-contract.md` và bổ sung luồng Data/TTL/Observability vào sơ đồ Draw.io.
-  - Tài liệu đầu ra: [`docs/architecture/dynamodb-schema.md`](../architecture/dynamodb-schema.md) *(cập nhật khi viết xong)*.
+  - Tài liệu đầu ra: [`docs/architecture/dynamodb-schema.md`](../architecture/dynamodb-schema.md), [`docs/architecture/api-redirect-draft.md`](../architecture/api-redirect-draft.md) *(đặc tả `GET /{short_id}`, sẽ gộp vào `api-contract.md` sau khi Tiến push)*, [`docs/architecture/data-observability-diagram.drawio`](../architecture/data-observability-diagram.drawio).
 - **[T1.7] Cài đặt môi trường local & cấu hình nháp DynamoDB/SNS cho `template.yaml` (`2.0 giờ`):**
   - Cài đặt Python 3.12, Docker, AWS CLI v2, AWS SAM CLI, `pytest`, `locust` và kiểm tra kết nối AWS CLI.
-  - Soạn cấu hình nháp cho tài nguyên DynamoDB (`TimeToLiveSpecification`, `StreamSpecification`) và SNS để kiểm chứng `sam validate`.
+  - Soạn cấu hình DynamoDB (`TimeToLiveSpecification`, `StreamSpecification`, chế độ tính phí tham số hóa) và SNS Topic, gộp vào [`template.yaml`](../../template.yaml) của Tiến; kiểm tra bằng `cfn-lint` và `sam validate --lint`.
 - **[T1.8] Nghiên cứu đơn giá DynamoDB (`us-east-1`) & phác thảo giao diện S3 (`1.5 giờ`):**
   - Tổng hợp bảng giá `On-Demand` (WRU/RRU) và `Provisioned Throughput` (WCU/RCU) tại `us-east-1` làm cơ sở cho bài toán FinOps Tuần 4.
-  - Phác thảo bố cục giao diện web tĩnh S3 (tạo link kèm TTL linh hoạt & khu vực xem thống kê/`410 Expired`).
+  - Phác thảo bố cục giao diện web tĩnh S3 (tạo link kèm TTL linh hoạt & khu vực xem thống kê/`410 Expired`): [`docs/architecture/s3-frontend-wireframe.md`](../architecture/s3-frontend-wireframe.md).
+  - Ghi chú giá và công thức FinOps: [`docs/architecture/dynamodb-pricing-notes.md`](../architecture/dynamodb-pricing-notes.md).
 - **[Họp nhóm Tuần 1] (`1.0 giờ`):**
   - Đối chiếu DynamoDB Schema với API Contract, thống nhất cấu trúc chia file trong `template.yaml` và chốt kế hoạch triển khai Tuần 2.
 
