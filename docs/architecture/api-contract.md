@@ -22,8 +22,8 @@ Tài liệu này quy định giao thức trao đổi dữ liệu (RESTful API Co
 | STT | Method | Path | Lambda Function (`Reserved Conc`) | Chức năng | Mã phản hồi chính |
 | :-: | :---: | :--- | :--- | :--- | :--- |
 | 1 | `POST` | `/links` | `CreateLink` (`2`) | Kiểm tra URL, sinh `short_id`, lưu DynamoDB kèm `ttl_expire` | `201`, `400`, `429`, `500` |
-| 2 | `GET` | `/{short_id}` | `RedirectLink` (`4`) | Chuyển hướng sang URL gốc & tăng `clicks` | `301`, `404`, `410`, `429` |
-| 3 | `GET` | `/{short_id}/stats` | `GetStats` (`2`) | Tra cứu thông tin URL, lượt click & trạng thái TTL | `200`, `400`, `404`, `410`, `429` |
+| 2 | `GET` | `/{short_id}` | `RedirectLink` (`4`) | Chuyển hướng sang URL gốc & tăng `clicks` | `301`, `400`, `404`, `410`, `429`, `500` |
+| 3 | `GET` | `/{short_id}/stats` | `GetStats` (`2`) | Tra cứu thông tin URL, lượt click & trạng thái TTL | `200`, `400`, `404`, `410`, `429`, `500` |
 
 ### Cấu trúc JSON lỗi chuẩn (Error Envelope)
 
@@ -82,8 +82,8 @@ Tiếp nhận URL gốc, chạy toàn bộ bộ lọc Validate & Sanitize ở M�
   "short_id": "aB3x9Kq",
   "short_url": "https://<api-id>.execute-api.us-east-1.amazonaws.com/Prod/aB3x9Kq",
   "long_url": "https://aws.amazon.com/dynamodb/",
-  "created_at": 1796712300,
-  "ttl_expire": 1796715900,
+  "created_at": "2026-12-07T08:00:00Z",
+  "ttl_expire": 1796634000,
   "ttl_seconds": 3600
 }
 ```
@@ -109,15 +109,81 @@ Tiếp nhận URL gốc, chạy toàn bộ bộ lọc Validate & Sanitize ở M�
 
 ### 3.2. `GET /{short_id}` — Chuyển hướng (`RedirectLink`)
 
-> *[Phần việc T1.6 – Nguyễn Đặng Cao Tường hoàn thiện chi tiết hợp đồng phản hồi `301 Moved Permanently`, `404 Not Found`, `410 Gone` và header `Cache-Control: no-store` sau khi đối chiếu với DynamoDB Schema].*
+Tra cứu liên kết rút gọn trong bảng DynamoDB `LinksTable`, tăng nguyên tử bộ đếm lượt nhấp (`ADD clicks 1`) trong **1 round-trip duy nhất** (`UpdateItem` với `ReturnValuesOnConditionCheckFailure="ALL_OLD"`), và chuyển hướng sang `long_url` bằng mã **`301 Moved Permanently`** hoặc trả về chính xác **`400` / `404` / `410 Gone`**.
 
 - **Method & Path:** `GET /{short_id}`
-- **Path Parameter:** `short_id` (`String`, khớp `^[A-Za-z0-9]{6,12}$`)
-- **Tóm tắt mã trạng thái thống nhất:**
-  - `301 Moved Permanently`: Link tồn tại và còn hạn (`now < ttl_expire`), kèm header `Location: <long_url>` và `Cache-Control: no-store, no-cache, must-revalidate`; tăng atomic `clicks`.
-  - `404 Not Found`: Không tìm thấy bản ghi lẫn tombstone trong DynamoDB.
-  - `410 Gone`: Link đã quá hạn (`now >= ttl_expire`) hoặc đã có tombstone record do DynamoDB Stream (`TTL REMOVE`) ghi lại.
-  - `429 Too Many Requests`: Throttling khi lưu lượng vượt `RedirectConcurrency` (`4`).
+- **Path Parameter:**
+  - `short_id` (`String`, bắt buộc): Khớp `^[A-Za-z0-9_-]{4,16}$` (loại bỏ khoảng trắng đầu/cuối). Kiểm tra sớm (fail-fast) trước khi gọi DynamoDB để chống quét đường dẫn rác và tiết kiệm WRU.
+
+#### Bảng tóm tắt mã trạng thái của `GET /{short_id}`
+
+| Mã | Khi nào | Body | Nguồn sinh ra |
+| :---: | :--- | :--- | :--- |
+| `301` | Link `ACTIVE`, chưa quá `ttl_expire` | Rỗng + `Location`, `Cache-Control: no-store` | Lambda `RedirectLink` |
+| `400` | `short_id` sai định dạng (fail-fast, không gọi DynamoDB) | JSON `INVALID_SHORT_ID` | Lambda |
+| `404` | `short_id` chưa từng tồn tại | JSON `LINK_NOT_FOUND` | Lambda |
+| `410` | Link hết hạn (quá `ttl_expire` hoặc đã có Tombstone `EXPIRED`) | JSON `LINK_EXPIRED` + `expired_at` | Lambda |
+| `429` | Vượt giới hạn tốc độ/burst của API Gateway (stage/account) | `{"message": "Too Many Requests"}` | API Gateway |
+| `500` | Lỗi nội bộ, hoặc Lambda bị throttle do `ReservedConcurrentExecutions` | JSON `INTERNAL_SERVER_ERROR` / `{"message": "Internal server error"}` | Lambda / API Gateway |
+
+#### Response `301 Moved Permanently` (Thành công)
+
+```http
+HTTP/1.1 301 Moved Permanently
+Location: https://aws.amazon.com/dynamodb/
+Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+Pragma: no-cache
+Access-Control-Allow-Origin: *
+```
+*(Body rỗng `""`.)*
+
+> **Lý do bắt buộc có `Cache-Control: no-store` trên mã `301`:** Trình duyệt mặc định cache vĩnh viễn mã `301`. Nếu thiếu header này, từ lần click thứ 2 trình duyệt nhảy thẳng sang URL đích mà không qua Lambda (không tăng `clicks`), và khi link hết hạn TTL vẫn dùng cache cũ thay vì nhận mã **`410 Gone`**. *(Khi chạy Locust Tuần 4, bắt buộc đặt `allow_redirects=False` để dừng ngay tại `301`.)*
+
+#### Các mã lỗi có thể trả về
+
+- `400 Bad Request` — `short_id` sai định dạng (`^[A-Za-z0-9_-]{4,16}$`):
+  ```json
+  {
+    "error": "INVALID_SHORT_ID",
+    "message": "Mã short_id phải gồm 4-16 ký tự chữ, số, dấu gạch ngang (-) hoặc gạch dưới (_).",
+    "short_id": "invalid$$id",
+    "request_id": "c7a8d1e2-1234-4abc-9def-0123456789ab"
+  }
+  ```
+- `404 Not Found` — Không tìm thấy bản ghi lẫn Tombstone trong `LinksTable`:
+  ```json
+  {
+    "error": "LINK_NOT_FOUND",
+    "message": "Không tìm thấy liên kết rút gọn tương ứng.",
+    "short_id": "nonexist1",
+    "request_id": "c7a8d1e2-1234-4abc-9def-0123456789ab"
+  }
+  ```
+- `410 Gone` — Liên kết đã quá hạn (`now >= ttl_expire`) hoặc đã bị TTL xóa và lưu Tombstone (`status = "EXPIRED"`), kèm header `Cache-Control: no-store`:
+  ```json
+  {
+    "error": "LINK_EXPIRED",
+    "message": "Liên kết này đã hết hạn và không còn khả dụng.",
+    "short_id": "aB3x9Kq",
+    "expired_at": "2026-12-07T09:00:00Z",
+    "request_id": "c7a8d1e2-1234-4abc-9def-0123456789ab"
+  }
+  ```
+- `429 Too Many Requests` / `500 Internal Server Error` (2 lớp Throttling):
+
+  | Lớp throttle | Nguyên nhân | Mã client nhận được | Chỉ số CloudWatch |
+  | :--- | :--- | :---: | :--- |
+  | **API Gateway** | Vượt giới hạn rate/burst của stage hoặc account | **`429`** `{"message": "Too Many Requests"}` | `Count`, `4XXError` (API Gateway) |
+  | **Lambda Reserved Concurrency** | Vượt `RedirectConcurrency = 4` | Lambda trả `429` cho API Gateway; với REST API + Lambda proxy, client thường nhận **`500`** `{"message": "Internal server error"}` | `Throttles` (Lambda), `5XXError` (API Gateway) |
+
+- `500 Internal Server Error` — Lỗi nội bộ không mong muốn từ Lambda/DynamoDB:
+  ```json
+  {
+    "error": "INTERNAL_SERVER_ERROR",
+    "message": "Đã xảy ra lỗi hệ thống khi xử lý chuyển hướng.",
+    "request_id": "c7a8d1e2-1234-4abc-9def-0123456789ab"
+  }
+  ```
 
 ---
 
@@ -127,7 +193,7 @@ Truy vấn thông tin chi tiết của liên kết rút gọn từ bảng `Links
 
 - **Method & Path:** `GET /{short_id}/stats`
 - **Path Parameter:**
-  - `short_id` (`String`, bắt buộc): Chuỗi ký tự Base62 hợp lệ (`^[A-Za-z0-9]{6,12}$`).
+  - `short_id` (`String`, bắt buộc): Chuỗi hợp lệ khớp `^[A-Za-z0-9_-]{4,16}$`.
 
 - **Response `200 OK` (Liên kết còn hiệu lực):**
 
@@ -136,8 +202,8 @@ Truy vấn thông tin chi tiết của liên kết rút gọn từ bảng `Links
   "short_id": "aB3x9Kq",
   "long_url": "https://aws.amazon.com/dynamodb/",
   "clicks": 42,
-  "created_at": 1796712300,
-  "ttl_expire": 1796715900,
+  "created_at": "2026-12-07T08:00:00Z",
+  "ttl_expire": 1796634000,
   "remaining_seconds": 3120,
   "status": "ACTIVE"
 }
@@ -147,8 +213,8 @@ Truy vấn thông tin chi tiết của liên kết rút gọn từ bảng `Links
   - `short_id` (`String`): Mã định danh rút gọn.
   - `long_url` (`String`): URL gốc đã qua kiểm tra và chuẩn hóa.
   - `clicks` (`Number`): Tổng số lượt chuyển hướng thành công đã ghi nhận.
-  - `created_at` (`Number`): Thời điểm tạo liên kết (Unix epoch, giây).
-  - `ttl_expire` (`Number`): Thời điểm hết hạn (Unix epoch, giây).
+  - `created_at` (`String`): Thời điểm tạo liên kết theo chuẩn ISO-8601 UTC (ví dụ `"2026-12-07T08:00:00Z"`).
+  - `ttl_expire` (`Number`): Thời điểm hết hạn (Unix epoch, giây — dùng cho DynamoDB TTL).
   - `remaining_seconds` (`Number`): Số giây còn lại trước khi hết hạn (`max(0, ttl_expire - now)`).
   - `status` (`String`): Trạng thái hiện tại của liên kết (`"ACTIVE"`).
 
@@ -157,25 +223,26 @@ Truy vấn thông tin chi tiết của liên kết rút gọn từ bảng `Links
     ```json
     {
       "error": "INVALID_SHORT_ID",
-      "message": "Mã short_id phải gồm 6-12 ký tự chữ hoặc số.",
+      "message": "Mã short_id phải gồm 4-16 ký tự chữ, số, dấu gạch ngang (-) hoặc gạch dưới (_).",
       "request_id": "f1b2c3d4-5678-4abc-9def-0123456789ab"
     }
     ```
   - `404 Not Found` — Mã `short_id` chưa từng tồn tại trong hệ thống:
     ```json
     {
-      "error": "NOT_FOUND",
+      "error": "LINK_NOT_FOUND",
       "message": "Không tìm thấy liên kết rút gọn tương ứng.",
       "request_id": "f1b2c3d4-5678-4abc-9def-0123456789ab"
     }
     ```
-  - `410 Gone` — Liên kết đã hết hạn TTL (`now >= ttl_expire` hoặc đã có bản ghi tombstone từ DynamoDB Stream):
+  - `410 Gone` — Liên kết đã hết hạn TTL (`now >= ttl_expire` hoặc đã có bản ghi tombstone từ DynamoDB Stream); body vẫn trả kèm `clicks` lịch sử và `expired_at` để trang thống kê S3 hiển thị:
     ```json
     {
       "error": "LINK_EXPIRED",
       "message": "Liên kết này đã hết hạn và không còn khả dụng.",
       "short_id": "aB3x9Kq",
-      "expired_at": 1796715900,
+      "clicks": 42,
+      "expired_at": "2026-12-07T09:00:00Z",
       "status": "EXPIRED",
       "request_id": "f1b2c3d4-5678-4abc-9def-0123456789ab"
     }

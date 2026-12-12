@@ -1,5 +1,7 @@
 # Bản Nháp Đặc Tả API – Endpoint Chuyển Hướng `GET /{short_id}`
 
+> **Trạng thái (Tuần 2 – B1):** Nội dung đặc tả này **đã được gộp chính thức** vào Mục `3.2` của [`docs/architecture/api-contract.md`](./api-contract.md) và đồng bộ schema (`ISO-8601 UTC` cho `created_at`/`expired_at`, regex `^[A-Za-z0-9_-]{4,16}$`, mã lỗi `LINK_NOT_FOUND`, kèm `clicks` trong `410 Gone` của `/stats`). File này chỉ giữ lại làm bản lưu tham chiếu cho Worklog Tuần 1.
+
 > **Ghi chú phối hợp nhóm (Tuần 1):** Tệp này là phần đặc tả do **Nguyễn Đặng Cao Tường (`24110375`)** soạn cho nhiệm vụ **T1.6**, tách riêng để tránh xung đột Git trong lúc chờ **Nguyễn Thành Tiến (`24110352`)** push khung `docs/architecture/api-contract.md` (phần `POST /links` & `GET /{short_id}/stats`). Nội dung sẽ được gộp vào `api-contract.md` trong buổi họp nhóm cuối Tuần 1.
 
 ---
