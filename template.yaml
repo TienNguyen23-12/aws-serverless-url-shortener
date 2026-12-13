@@ -104,6 +104,7 @@ Globals:
       Variables:
         ENVIRONMENT: !Ref Environment
         DEFAULT_TTL_SECONDS: !Ref DefaultTTLSeconds
+        TABLE_NAME: !Ref LinksTable
     Tags:
       Project: !Ref ProjectTag
       Owner: !Ref OwnerTag
@@ -197,7 +198,28 @@ Resources:
       Protocol: email
       Endpoint: !Ref AlertEmail
 
-  # TODO (Week 2 - Tien & Tuong): Explicit AWS::Serverless::Api (with Tags & CORS) and 4 Lambda Functions using LabRole
+  # Lambda: ArchiveExpiredLink (Data/TTL tier - T2.4, Nguyen Dang Cao Tuong)
+  # Triggered only by DynamoDB TTL REMOVE events to persist EXPIRED tombstones for 410 Gone.
+  ArchiveExpiredLinkFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: ttl_archive.lambda_handler
+      Role: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+      ReservedConcurrentExecutions: !Ref StreamConcurrency
+      Events:
+        TTLStream:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt LinksTable.StreamArn
+            StartingPosition: TRIM_HORIZON
+            BatchSize: 10
+            FilterCriteria:
+              Filters:
+                - Pattern: '{"eventName": ["REMOVE"], "userIdentity": {"type": ["Service"], "principalId": ["dynamodb.amazonaws.com"]}}'
+
+  # TODO (Week 2 - Tien): Explicit AWS::Serverless::Api (ShortenerApi with Tags & CORS), CreateLinkFunction, GetStatsFunction using LabRole
+  # TODO (Week 2 - Tuong): RedirectFunction (after ShortenerApi is added) using LabRole
   # TODO (Week 3 - Tien): AWS::CloudTrail::Trail + S3 Audit Bucket & CodeBuild/CodePipeline integration
 
 Outputs:
@@ -224,6 +246,10 @@ Outputs:
   AlertTopicArn:
     Description: SNS Topic ARN receiving CloudWatch Alarm notifications
     Value: !Ref AlertTopic
+
+  ArchiveExpiredLinkFunctionArn:
+    Description: ARN of ArchiveExpiredLink Lambda handling DynamoDB TTL Stream removals
+    Value: !GetAtt ArchiveExpiredLinkFunction.Arn
 
   LabRoleArnPattern:
     Description: Existing AWS Learner Lab execution role ARN used by all compute resources
