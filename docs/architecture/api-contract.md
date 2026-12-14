@@ -50,7 +50,7 @@ Mọi phản hồi lỗi (`4xx` / `5xx`) do Lambda trả về tuân thủ địn
 | 3 | **Giới hạn độ dài** | Sau khi trim, chuỗi `long_url` phải thỏa `1 <= len(long_url) <= 2048` ký tự. | `400` (`URL_TOO_LONG` / `EMPTY_URL`) |
 | 4 | **Giao thức hợp lệ (Scheme)** | `parsed.scheme.lower()` bắt buộc thuộc `{"http", "https"}`. Chặn tuyệt đối `javascript:`, `data:`, `file:`, `ftp:`, `vbscript:`. | `400` (`UNSUPPORTED_SCHEME`) |
 | 5 | **Tên miền / Host hợp lệ** | `parsed.netloc` và `parsed.hostname` không rỗng, có dấu `.` hợp lệ (trừ các trường hợp bị chặn ở bước 6) và không chứa userinfo bất thường gây nhầm lẫn URL. | `400` (`INVALID_HOST`) |
-| 6 | **Chặn Private IP / Loopback / Self-URL** | Chặn `localhost`, `*.local`, `*.internal`; phân giải/kiểm tra IP qua `ipaddress`: chặn `is_private`, `is_loopback`, `is_link_local` (bao gồm `169.254.169.254`), `is_reserved`, `is_multicast`; chặn rút gọn chính domain `execute-api` của API hiện tại (anti self-shortening loop). | `400` (`BLOCKED_HOST`) |
+| 6 | **Chặn Private IP / Loopback / Self-URL** | Chặn `localhost`, `*.local`, `*.internal`; kiểm tra IP ghi trực tiếp trong URL qua `ipaddress` (không phân giải DNS vì Lambda không truy cập URL đích): chặn `is_private`, `is_loopback`, `is_link_local` (bao gồm `169.254.169.254`), `is_reserved`, `is_multicast` và cách viết IPv4 dạng số (`127.1`, `2130706433`); chặn rút gọn chính domain `execute-api` của API hiện tại (anti self-shortening loop). | `400` (`BLOCKED_HOST`) |
 | 7 | **Kiểm tra `ttl_seconds` (tùy chọn)** | Nếu không truyền: dùng mặc định `DEFAULT_TTL_SECONDS` (`86400` giây = 24 giờ). Nếu truyền: phải là số nguyên dương trong khoảng `30 <= ttl_seconds <= 2592000` (từ 30 giây phục vụ test/demo tới tối đa 30 ngày). | `400` (`INVALID_TTL`) |
 | 8 | **Chống đụng độ `short_id`** | Sinh `short_id` ngẫu nhiên 7 ký tự Base62 (`[A-Za-z0-9]`, $\approx 3.52 \times 10^{12}$ tổ hợp) bằng `secrets.choice`; ghi DynamoDB kèm `ConditionExpression="attribute_not_exists(short_id)"` và retry tối đa 3 lần nếu trùng. | `500` (`ID_GENERATION_FAILED`) |
 
@@ -74,6 +74,8 @@ Tiếp nhận URL gốc, chạy toàn bộ bộ lọc Validate & Sanitize ở M�
 }
 ```
 *(Trường `ttl_seconds` là tùy chọn; nếu bỏ qua sẽ dùng mặc định `86400` giây).*
+
+*(`long_url` được chuẩn hóa về ASCII trước khi lưu vì header `Location` không nhận Unicode: tên miền có dấu chuyển sang Punycode, khoảng trắng và ký tự có dấu được mã hóa `%XX`. Giới hạn 2048 ký tự áp dụng cả sau khi chuẩn hóa.)*
 
 - **Response `201 Created` (Thành công):**
 
