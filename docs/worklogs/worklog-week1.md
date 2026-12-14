@@ -86,7 +86,7 @@
 ## 4. MINH CHỨNG & QUẢN LÝ TÀI NGUYÊN CUỐI TUẦN 1
 
 - [ ] Tất cả ảnh chụp màn hình trong [`docs/evidence/week1/`](../evidence/week1/) đã hiển thị rõ **`Account ID`**, **`Region: us-east-1`** và **thời gian thực tế**.
-- [ ] **Dọn dẹp tài nguyên (Resource Cleanup):** Đã kiểm tra trên AWS Console và xóa toàn bộ stack/bucket thử nghiệm nháp sau buổi thực hành (Chi phí phát sinh Tuần 1: `$0.00` / `<điền số thực tế>`).
+- [x] **Dọn dẹp tài nguyên (Resource Cleanup):** Đã xóa toàn bộ tài nguyên thử nghiệm (bảng DynamoDB, SNS Topic, CloudWatch Alarm, S3 bucket) sau buổi thực hành; ảnh kiểm tra sau dọn dẹp: [`docs/evidence/week1/cleanup-tuong.png`](../evidence/week1/cleanup-tuong.png). Chi phí phát sinh Tuần 1: `$0,00` (trang Learner Lab hiển thị `Used $0 of $50`, ảnh: [`docs/evidence/week1/credit-usage-tuong.png`](../evidence/week1/credit-usage-tuong.png)).
 
 ---
 
