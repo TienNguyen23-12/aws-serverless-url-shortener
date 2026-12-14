@@ -1,0 +1,98 @@
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --text: #1f2933;
+  --muted: #5f6c7b;
+  --border: #d5dbe1;
+  --primary: #1f5fbf;
+  --success: #2e7d32;
+  --error: #d32f2f;
+  --expired: #b71c1c;
+  --warning: #a85a00;
+  --neutral: #455a64;
+}
+
+* { box-sizing: border-box; }
+
+/* Keep the [hidden] attribute working on elements that set their own display. */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.page-header, main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.page-header { padding-top: 32px; }
+.page-header h1 { margin: 0 0 4px; font-size: 1.75rem; }
+.page-header p { margin: 0; color: var(--muted); }
+.meta { font-size: 0.875rem; }
+
+.card {
+  margin: 24px 0;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.card h2 { margin: 0 0 16px; font-size: 1.2rem; }
+
+label { display: block; margin: 12px 0 4px; font-weight: 600; }
+
+input, select {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row > select, .row > input { flex: 1 1 200px; width: auto; }
+
+button, .button {
+  display: inline-block;
+  padding: 10px 18px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+form > button { margin-top: 16px; }
+button:disabled { opacity: 0.6; cursor: wait; }
+.secondary { color: var(--primary); background: var(--surface); }
+
+:focus-visible { outline: 3px solid #8ab4f8; outline-offset: 2px; }
+
+.notice {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--neutral);
+  border-left-width: 6px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.notice p { margin: 4px 0 8px; }
+
+/* Status colours from docs/architecture/s3-frontend-wireframe.md, section 3. */
+.notice.success { border-color: var(--success); background: #f1f8f1; }
+.notice.error { border-color: var(--error); background: #fdf2f2; }
+.notice.expired { border-color: var(--expired); background: #fbe9e9; color: var(--expired); }
+.notice.warning { border-color: var(--warning); background: #fff7ec; }
+.notice.neutral { border-color: var(--neutral); background: #f0f3f5; }

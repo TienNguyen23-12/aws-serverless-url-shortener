@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Serverless URL Shortener</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="page-header">
+    <h1>Serverless URL Shortener</h1>
+    <p>Dịch vụ rút gọn liên kết kèm thống kê lượt click và tự động hết hạn (TTL)</p>
+    <p class="meta">Region: us-east-1 · AWS Serverless</p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="create-title">
+      <h2 id="create-title">1. Tạo liên kết rút gọn</h2>
+
+      <form id="create-form" novalidate>
+        <label for="long-url">URL gốc (bắt buộc, tối đa 2048 ký tự)</label>
+        <input id="long-url" type="url" placeholder="https://hcmute.edu.vn/..." autocomplete="off">
+
+        <label for="ttl-preset">Thời hạn tự động hết hạn (TTL)</label>
+        <div class="row">
+          <select id="ttl-preset">
+            <option value="60">60 giây (demo 410 Gone)</option>
+            <option value="3600">1 giờ</option>
+            <option value="86400" selected>24 giờ</option>
+            <option value="604800">7 ngày</option>
+            <option value="custom">Tùy chỉnh (giây)</option>
+          </select>
+          <input id="ttl-custom" type="number" min="30" max="2592000" step="1" placeholder="30 – 2592000" hidden
+                 aria-label="TTL tùy chỉnh (giây)">
+        </div>
+
+        <button id="create-submit" type="submit">Rút gọn liên kết</button>
+      </form>
+
+      <div id="create-error" class="notice" role="alert" hidden></div>
+
+      <div id="create-result" class="notice success" aria-live="polite" hidden>
+        <p><strong>Link rút gọn:</strong> <a id="short-url" target="_blank" rel="noopener noreferrer"></a></p>
+        <div class="row">
+          <button id="copy-btn" type="button" class="secondary">Sao chép</button>
+          <a id="open-link" class="button secondary" target="_blank" rel="noopener noreferrer">Mở thử (301)</a>
+          <button id="view-stats-btn" type="button" class="secondary">Xem thống kê</button>
+        </div>
+        <p id="link-status"></p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="stats-title">
+      <h2 id="stats-title">2. Tra cứu thống kê và trạng thái</h2>
+
+      <form id="stats-form" novalidate>
+        <label for="stats-short-id">Mã short_id hoặc link rút gọn</label>
+        <div class="row">
+          <input id="stats-short-id" type="text" placeholder="aB3x9Kq" autocomplete="off">
+          <button id="stats-submit" type="submit">Tra cứu ngay</button>
+        </div>
+      </form>
+
+      <div id="stats-result" aria-live="polite" hidden></div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

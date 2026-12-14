@@ -218,11 +218,73 @@ Resources:
               Filters:
                 - Pattern: '{"eventName": ["REMOVE"], "userIdentity": {"type": ["Service"], "principalId": ["dynamodb.amazonaws.com"]}}'
 
-  # TODO (Week 2 - Tien): Explicit AWS::Serverless::Api (ShortenerApi with Tags & CORS), CreateLinkFunction, GetStatsFunction using LabRole
+  # API Gateway REST API (Ingress tier - T2.1, Nguyen Thanh Tien).
+  # OpenApiVersion 3.0.1 stops SAM from creating an extra stage named "Stage".
+  ShortenerApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      OpenApiVersion: '3.0.1'
+      Cors:
+        AllowMethods: "'GET,POST,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key'"
+        AllowOrigin: "'*'"
+      # Errors produced by API Gateway itself (429, 500 when Lambda is throttled) need a CORS header too,
+      # otherwise the browser only reports a network error.
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+      Tags:
+        Project: !Ref ProjectTag
+        Owner: !Ref OwnerTag
+        Environment: !Ref Environment
+
+  # Lambda: CreateLink - POST /links (T2.1)
+  CreateLinkFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: create.lambda_handler
+      Role: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+      ReservedConcurrentExecutions: !Ref CreateConcurrency
+      Events:
+        CreateLinkApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ShortenerApi
+            Path: /links
+            Method: POST
+
+  # Lambda: GetStats - GET /{short_id}/stats (T2.1)
+  GetStatsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: stats.lambda_handler
+      Role: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+      ReservedConcurrentExecutions: !Ref StatsConcurrency
+      Events:
+        GetStatsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ShortenerApi
+            Path: /{short_id}/stats
+            Method: GET
+
   # TODO (Week 2 - Tuong): RedirectFunction (after ShortenerApi is added) using LabRole
   # TODO (Week 3 - Tien): AWS::CloudTrail::Trail + S3 Audit Bucket & CodeBuild/CodePipeline integration
 
 Outputs:
+  ApiEndpoint:
+    Description: Base URL of the REST API (stage Prod)
+    Value: !Sub "https://${ShortenerApi}.execute-api.${AWS::Region}.amazonaws.com/Prod"
+
   FrontendBucketName:
     Description: S3 bucket name hosting static frontend
     Value: !Ref FrontendBucket
