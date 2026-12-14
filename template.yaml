@@ -277,7 +277,22 @@ Resources:
             Path: /{short_id}/stats
             Method: GET
 
-  # TODO (Week 2 - Tuong): RedirectFunction (after ShortenerApi is added) using LabRole
+  # Lambda: RedirectLink - GET /{short_id} (T2.4, Nguyen Dang Cao Tuong)
+  RedirectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: redirect.lambda_handler
+      Role: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+      ReservedConcurrentExecutions: !Ref RedirectConcurrency
+      Events:
+        RedirectApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ShortenerApi
+            Path: /{short_id}
+            Method: GET
+
   # TODO (Week 3 - Tien): AWS::CloudTrail::Trail + S3 Audit Bucket & CodeBuild/CodePipeline integration
 
 Outputs:
