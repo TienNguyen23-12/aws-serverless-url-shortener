@@ -66,6 +66,11 @@ Parameters:
     Default: ""
     Description: Email address for SNS CloudWatch Alarm notifications (used in Week 3). The recipient must confirm the subscription email manually.
 
+  AlertEmail2:
+    Type: String
+    Default: ""
+    Description: Optional second email address (second team member) for the same alarm notifications. Also needs manual confirmation.
+
   # DynamoDB capacity mode (T1.7 - Tuong). PAY_PER_REQUEST by default; PROVISIONED with low capacity
   # (e.g. 1 WCU) is used to reproduce WriteThrottleEvents for the Week 3 alarm test and the Week 4 cost comparison.
   DynamoDBBillingMode:
@@ -92,6 +97,7 @@ Parameters:
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  HasAlertEmail2: !Not [!Equals [!Ref AlertEmail2, ""]]
   IsProvisionedMode: !Equals [!Ref DynamoDBBillingMode, "PROVISIONED"]
 
 Globals:
@@ -197,6 +203,14 @@ Resources:
       TopicArn: !Ref AlertTopic
       Protocol: email
       Endpoint: !Ref AlertEmail
+
+  AlertEmailSubscription2:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail2
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail2
 
   # Lambda: ArchiveExpiredLink (Data/TTL tier - T2.4, Nguyen Dang Cao Tuong)
   # Triggered only by DynamoDB TTL REMOVE events to persist EXPIRED tombstones for 410 Gone.
