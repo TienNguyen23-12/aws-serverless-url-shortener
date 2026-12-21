@@ -136,3 +136,50 @@ def test_redirect_other_dynamodb_error_returns_500():
     assert res["statusCode"] == 500
     body = json.loads(res["body"])
     assert body["error"] == "INTERNAL_SERVER_ERROR"
+
+
+def test_redirect_success_emits_emf_total_link_clicks(capsys, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "prod")
+    mock_table = MagicMock()
+    mock_table.update_item.return_value = {
+        "Attributes": {
+            "short_id": "aB3x9Z",
+            "status": "ACTIVE",
+            "long_url": "https://aws.amazon.com/dynamodb/",
+            "clicks": 1,
+        }
+    }
+
+    with patch("backend.redirect._get_table", return_value=mock_table):
+        res = redirect.lambda_handler(_make_event("aB3x9Z", request_id="req-emf-1"), None)
+
+    assert res["statusCode"] == 301
+    out = capsys.readouterr().out.strip()
+    lines = [line for line in out.splitlines() if line.strip()]
+    assert len(lines) == 1
+
+    emf = json.loads(lines[0])
+    assert emf["TotalLinkClicks"] == 1
+    assert emf["Environment"] == "prod"
+    assert emf["short_id"] == "aB3x9Z"
+    assert emf["request_id"] == "req-emf-1"
+
+    aws_meta = emf["_aws"]
+    assert isinstance(aws_meta["Timestamp"], int)
+    assert aws_meta["Timestamp"] > 1_000_000_000_000  # milliseconds
+    cw_metrics = aws_meta["CloudWatchMetrics"]
+    assert len(cw_metrics) == 1
+    assert cw_metrics[0]["Namespace"] == "ServerlessURLShortener"
+    assert cw_metrics[0]["Dimensions"] == [["Environment"]]
+    assert cw_metrics[0]["Metrics"] == [{"Name": "TotalLinkClicks", "Unit": "Count"}]
+
+
+def test_redirect_non_301_does_not_emit_emf(capsys):
+    mock_table = MagicMock()
+    mock_table.update_item.side_effect = _client_error("ConditionalCheckFailedException")
+
+    with patch("backend.redirect._get_table", return_value=mock_table):
+        res = redirect.lambda_handler(_make_event("missing1"), None)
+
+    assert res["statusCode"] == 404
+    assert capsys.readouterr().out.strip() == ""

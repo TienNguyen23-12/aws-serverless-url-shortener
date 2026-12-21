@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 SHORT_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{4,16}$")
+EMF_NAMESPACE = "ServerlessURLShortener"
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin": "*",
@@ -66,6 +67,33 @@ def _get_request_id(event: dict, context) -> str:
     if context is not None and getattr(context, "aws_request_id", None):
         return str(context.aws_request_id)
     return ""
+
+
+def _emit_click_metric(short_id: str, request_id: str) -> None:
+    """Emit TotalLinkClicks via CloudWatch Embedded Metric Format (EMF, 0ms API overhead)."""
+    env = os.environ.get("ENVIRONMENT", "prod")
+    emf_payload = {
+        "_aws": {
+            "Timestamp": int(time.time() * 1000),
+            "CloudWatchMetrics": [
+                {
+                    "Namespace": EMF_NAMESPACE,
+                    "Dimensions": [["Environment"]],
+                    "Metrics": [
+                        {
+                            "Name": "TotalLinkClicks",
+                            "Unit": "Count",
+                        }
+                    ],
+                }
+            ],
+        },
+        "Environment": env,
+        "TotalLinkClicks": 1,
+        "short_id": short_id,
+        "request_id": request_id,
+    }
+    print(json.dumps(emf_payload, separators=(",", ":")), flush=True)
 
 
 def lambda_handler(event, context):
@@ -175,6 +203,8 @@ def lambda_handler(event, context):
                 "request_id": request_id,
             },
         )
+
+    _emit_click_metric(short_id=short_id, request_id=request_id)
 
     return {
         "statusCode": 301,
