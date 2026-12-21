@@ -1,0 +1,44 @@
+# CI/CD build (T3.2): unit tests -> sam deploy -> frontend sync -> API integration tests.
+# Runs in CodeBuild as LabRole. STACK_NAME is overridden by the project's environment variable.
+version: 0.2
+
+env:
+  shell: bash
+  variables:
+    STACK_NAME: serverless-url-shortener
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.12
+    commands:
+      - pip install -r cicd/requirements.txt
+
+  pre_build:
+    commands:
+      - python -m pytest tests/unit -v
+
+  build:
+    commands:
+      - sam validate --lint
+      - sam build
+      # Parameters not listed in samconfig.toml keep the values of the deployed stack.
+      - sam deploy --stack-name "$STACK_NAME" --no-confirm-changeset --no-fail-on-empty-changeset
+
+  post_build:
+    commands:
+      # post_build also runs after a failed build; stop here in that case.
+      - test "$CODEBUILD_BUILD_SUCCEEDING" = "1"
+      - |
+        stack_output() {
+          aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+        }
+      - export API_ENDPOINT="$(stack_output ApiEndpoint)"
+      - export FRONTEND_BUCKET="$(stack_output FrontendBucketName)"
+      # An empty endpoint would make the integration tests skip and the build look green.
+      - test -n "$API_ENDPOINT" && test -n "$FRONTEND_BUCKET"
+      - cp -r frontend /tmp/site && rm -f /tmp/site/.gitkeep
+      - printf 'window.API_BASE_URL = "%s";\n' "$API_ENDPOINT" > /tmp/site/config.js
+      - aws s3 sync /tmp/site "s3://$FRONTEND_BUCKET" --delete --cache-control "no-cache"
+      - python -m pytest tests/integration -v -rs

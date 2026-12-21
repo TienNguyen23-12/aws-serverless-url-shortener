@@ -1,0 +1,6 @@
+# Build-time tools for CodeBuild (cicd/buildspec.yaml). Not packaged into the Lambdas.
+pytest>=8
+requests>=2.31
+boto3
+aws-sam-cli
+cfn-lint
