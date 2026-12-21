@@ -1,0 +1,26 @@
+﻿Account 735566488943, us-east-1, exported 2026-12-21T13:40:30
+
+== State changes ==
+2026-12-21T13:37:56.477000+07:00	serverless-url-shortener-prod-ddb-write-throttle	Alarm updated from OK to ALARM
+2026-12-21T13:36:56.793000+07:00	serverless-url-shortener-prod-api-5xx	Alarm updated from OK to ALARM
+2026-12-21T13:35:56.794000+07:00	serverless-url-shortener-prod-api-5xx	Alarm updated from ALARM to OK
+2026-12-21T13:35:33.443000+07:00	serverless-url-shortener-prod-api-4xx	Alarm updated from ALARM to OK
+2026-12-21T13:35:06.670000+07:00	serverless-url-shortener-prod-lambda-errors	Alarm updated from OK to ALARM
+2026-12-21T13:34:06.666000+07:00	serverless-url-shortener-prod-lambda-errors	Alarm updated from ALARM to OK
+2026-12-21T13:29:56.793000+07:00	serverless-url-shortener-prod-api-5xx	Alarm updated from OK to ALARM
+2026-12-21T13:29:33.446000+07:00	serverless-url-shortener-prod-api-4xx	Alarm updated from OK to ALARM
+2026-12-21T13:29:06.665000+07:00	serverless-url-shortener-prod-lambda-errors	Alarm updated from OK to ALARM
+2026-12-21T13:26:33.446000+07:00	serverless-url-shortener-prod-api-4xx	Alarm updated from INSUFFICIENT_DATA to OK
+2026-12-21T13:26:06.666000+07:00	serverless-url-shortener-prod-lambda-errors	Alarm updated from INSUFFICIENT_DATA to OK
+2026-12-21T13:25:56.794000+07:00	serverless-url-shortener-prod-api-5xx	Alarm updated from INSUFFICIENT_DATA to OK
+2026-12-21T13:25:56.478000+07:00	serverless-url-shortener-prod-ddb-write-throttle	Alarm updated from INSUFFICIENT_DATA to OK
+
+== SNS actions ==
+2026-12-21T13:37:56.509000+07:00	serverless-url-shortener-prod-ddb-write-throttle	Successfully executed action arn:aws:sns:us-east-1:735566488943:serverless-url-shortener-AlertTopic-2IHsmMTEG28O
+2026-12-21T13:36:56.836000+07:00	serverless-url-shortener-prod-api-5xx	Successfully executed action arn:aws:sns:us-east-1:735566488943:serverless-url-shortener-AlertTopic-2IHsmMTEG28O
+2026-12-21T13:35:06.716000+07:00	serverless-url-shortener-prod-lambda-errors	Successfully executed action arn:aws:sns:us-east-1:735566488943:serverless-url-shortener-AlertTopic-2IHsmMTEG28O
+2026-12-21T13:29:56.826000+07:00	serverless-url-shortener-prod-api-5xx	Successfully executed action arn:aws:sns:us-east-1:735566488943:serverless-url-shortener-AlertTopic-2IHsmMTEG28O
+2026-12-21T13:29:33.480000+07:00	serverless-url-shortener-prod-api-4xx	Successfully executed action arn:aws:sns:us-east-1:735566488943:serverless-url-shortener-AlertTopic-2IHsmMTEG28O
+2026-12-21T13:29:06.712000+07:00	serverless-url-shortener-prod-lambda-errors	Successfully executed action arn:aws:sns:us-east-1:735566488943:serverless-url-shortener-AlertTopic-2IHsmMTEG28O
+
+TotalLinkClicks (last 30 min, Sum): 648.0
