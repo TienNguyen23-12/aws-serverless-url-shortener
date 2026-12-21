@@ -61,6 +61,30 @@ Parameters:
     MaxValue: 5
     Description: Reserved concurrency for ArchiveExpiredLink (DynamoDB Stream) Lambda.
 
+  # CloudTrail audit and CI/CD (T3.1, T3.2 - Nguyen Thanh Tien).
+  EnableCloudTrail:
+    Type: String
+    Default: "true"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: Set to "false" to stop trail logging (saves cost) without deleting the trail or its logs.
+
+  GitHubConnectionArn:
+    Type: String
+    Default: ""
+    Description: ARN of an AVAILABLE CodeConnections (CodeStar) connection to GitHub. Leave empty to skip the CI/CD pipeline.
+
+  GitHubRepository:
+    Type: String
+    Default: TienNguyen23-12/aws-serverless-url-shortener
+    Description: GitHub repository (owner/name) the pipeline builds from.
+
+  GitHubBranch:
+    Type: String
+    Default: main
+    Description: Branch that triggers the pipeline.
+
   AlertEmail:
     Type: String
     Default: ""
@@ -124,6 +148,8 @@ Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
   HasAlertEmail2: !Not [!Equals [!Ref AlertEmail2, ""]]
   IsProvisionedMode: !Equals [!Ref DynamoDBBillingMode, "PROVISIONED"]
+  IsCloudTrailEnabled: !Equals [!Ref EnableCloudTrail, "true"]
+  HasPipeline: !Not [!Equals [!Ref GitHubConnectionArn, ""]]
 
 Globals:
   Function:
@@ -175,6 +201,187 @@ Resources:
             Principal: "*"
             Action: s3:GetObject
             Resource: !Sub "arn:aws:s3:::${FrontendBucket}/*"
+
+  # CloudTrail audit of create (PutItem) and redirect (UpdateItem) - Security tier, T3.1, Nguyen Thanh Tien.
+  AuditLogsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "url-shortener-audit-${Environment}-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireAuditLogs
+            Status: Enabled
+            ExpirationInDays: 30
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  AuditLogsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AuditLogsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AWSCloudTrailAclCheck
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt AuditLogsBucket.Arn
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub "arn:aws:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${AWS::StackName}-audit"
+          - Sid: AWSCloudTrailWrite
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub "${AuditLogsBucket.Arn}/AWSLogs/${AWS::AccountId}/*"
+            Condition:
+              StringEquals:
+                s3:x-amz-acl: bucket-owner-full-control
+                aws:SourceArn: !Sub "arn:aws:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${AWS::StackName}-audit"
+
+  # Data events only (no management events), limited to the two write calls on LinksTable to keep cost low.
+  LinksAuditTrail:
+    Type: AWS::CloudTrail::Trail
+    DependsOn: AuditLogsBucketPolicy
+    Properties:
+      TrailName: !Sub "${AWS::StackName}-audit"
+      S3BucketName: !Ref AuditLogsBucket
+      IsLogging: !If [IsCloudTrailEnabled, true, false]
+      IsMultiRegionTrail: false
+      IncludeGlobalServiceEvents: false
+      EnableLogFileValidation: true
+      AdvancedEventSelectors:
+        - Name: LinksTableCreateAndRedirect
+          FieldSelectors:
+            - Field: eventCategory
+              Equals:
+                - Data
+            - Field: resources.type
+              Equals:
+                - AWS::DynamoDB::Table
+            - Field: resources.ARN
+              Equals:
+                - !GetAtt LinksTable.Arn
+            - Field: eventName
+              Equals:
+                - PutItem
+                - UpdateItem
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  # CI/CD (T3.2, Nguyen Thanh Tien): GitHub -> CodePipeline -> CodeBuild (cicd/buildspec.yaml), all as LabRole.
+  # Created only when GitHubConnectionArn is set. The build deploys this same stack.
+  PipelineArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Condition: HasPipeline
+    Properties:
+      BucketName: !Sub "url-shortener-artifacts-${Environment}-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireArtifacts
+            Status: Enabled
+            ExpirationInDays: 30
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  BuildProject:
+    Type: AWS::CodeBuild::Project
+    Condition: HasPipeline
+    Properties:
+      Description: Unit test, sam deploy, frontend sync and API integration tests.
+      ServiceRole: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+      Artifacts:
+        Type: CODEPIPELINE
+      Source:
+        Type: CODEPIPELINE
+        BuildSpec: cicd/buildspec.yaml
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/standard:7.0
+        EnvironmentVariables:
+          - Name: STACK_NAME
+            Value: !Ref AWS::StackName
+      TimeoutInMinutes: 20
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  Pipeline:
+    Type: AWS::CodePipeline::Pipeline
+    Condition: HasPipeline
+    Properties:
+      RoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+      ArtifactStore:
+        Type: S3
+        Location: !Ref PipelineArtifactsBucket
+      Stages:
+        - Name: Source
+          Actions:
+            - Name: GitHub
+              ActionTypeId:
+                Category: Source
+                Owner: AWS
+                Provider: CodeStarSourceConnection
+                Version: '1'
+              Configuration:
+                ConnectionArn: !Ref GitHubConnectionArn
+                FullRepositoryId: !Ref GitHubRepository
+                BranchName: !Ref GitHubBranch
+                DetectChanges: true
+              OutputArtifacts:
+                - Name: SourceOutput
+        - Name: BuildDeployTest
+          Actions:
+            - Name: CodeBuild
+              ActionTypeId:
+                Category: Build
+                Owner: AWS
+                Provider: CodeBuild
+                Version: '1'
+              Configuration:
+                ProjectName: !Ref BuildProject
+              InputArtifacts:
+                - Name: SourceOutput
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
 
   # DynamoDB LinksTable (Data tier - T1.7, Nguyen Dang Cao Tuong).
   # No TableName: let CloudFormation generate it (a fixed name blocks replacement updates). Lambdas read it via !Ref LinksTable.
@@ -630,6 +837,19 @@ Outputs:
   WebsiteURL:
     Description: S3 static website endpoint URL
     Value: !GetAtt FrontendBucket.WebsiteURL
+
+  AuditLogsBucketName:
+    Description: S3 bucket receiving CloudTrail data events for create/redirect
+    Value: !Ref AuditLogsBucket
+
+  AuditTrailName:
+    Description: CloudTrail trail name (use with aws cloudtrail stop-logging during cleanup)
+    Value: !Ref LinksAuditTrail
+
+  PipelineName:
+    Condition: HasPipeline
+    Description: CodePipeline that builds, deploys and tests this stack
+    Value: !Ref Pipeline
 
   LinksTableName:
     Description: DynamoDB table name for shortened links and 410 Gone tombstones
