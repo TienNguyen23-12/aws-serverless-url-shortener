@@ -293,6 +293,136 @@ Resources:
             Path: /{short_id}
             Method: GET
 
+  # CloudWatch Dashboard (Observability tier - T3.5, Nguyen Dang Cao Tuong)
+  ObservabilityDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${AWS::StackName}-${Environment}-dashboard"
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Lambda Invocations & Errors",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 60,
+                "view": "timeSeries",
+                "metrics": [
+                  ["AWS/Lambda", "Invocations", "FunctionName", "${CreateLinkFunction}", {"label": "CreateLink Invocations"}],
+                  [".", "Invocations", ".", "${RedirectFunction}", {"label": "RedirectLink Invocations"}],
+                  [".", "Invocations", ".", "${GetStatsFunction}", {"label": "GetStats Invocations"}],
+                  [".", "Invocations", ".", "${ArchiveExpiredLinkFunction}", {"label": "ArchiveExpiredLink Invocations"}],
+                  [".", "Errors", ".", "${CreateLinkFunction}", {"label": "CreateLink Errors", "color": "#d62728"}],
+                  [".", "Errors", ".", "${RedirectFunction}", {"label": "RedirectLink Errors", "color": "#ff7f0e"}],
+                  [".", "Errors", ".", "${GetStatsFunction}", {"label": "GetStats Errors", "color": "#e377c2"}],
+                  [".", "Errors", ".", "${ArchiveExpiredLinkFunction}", {"label": "ArchiveExpiredLink Errors", "color": "#8c564b"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Lambda Throttles & ConcurrentExecutions",
+                "region": "${AWS::Region}",
+                "period": 60,
+                "view": "timeSeries",
+                "metrics": [
+                  ["AWS/Lambda", "Throttles", "FunctionName", "${CreateLinkFunction}", {"stat": "Sum", "label": "CreateLink Throttles"}],
+                  [".", "Throttles", ".", "${RedirectFunction}", {"stat": "Sum", "label": "RedirectLink Throttles"}],
+                  [".", "Throttles", ".", "${GetStatsFunction}", {"stat": "Sum", "label": "GetStats Throttles"}],
+                  [".", "Throttles", ".", "${ArchiveExpiredLinkFunction}", {"stat": "Sum", "label": "ArchiveExpiredLink Throttles"}],
+                  [".", "ConcurrentExecutions", ".", "${CreateLinkFunction}", {"stat": "Maximum", "label": "CreateLink Concurrency"}],
+                  [".", "ConcurrentExecutions", ".", "${RedirectFunction}", {"stat": "Maximum", "label": "RedirectLink Concurrency"}],
+                  [".", "ConcurrentExecutions", ".", "${GetStatsFunction}", {"stat": "Maximum", "label": "GetStats Concurrency"}],
+                  [".", "ConcurrentExecutions", ".", "${ArchiveExpiredLinkFunction}", {"stat": "Maximum", "label": "ArchiveExpiredLink Concurrency"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 6,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "API Gateway Count, 4XX & 5XX Errors",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 60,
+                "view": "timeSeries",
+                "metrics": [
+                  ["AWS/ApiGateway", "Count", "ApiName", "${AWS::StackName}", "Stage", "Prod", {"label": "Total Requests"}],
+                  [".", "4XXError", ".", ".", ".", ".", {"label": "4XX Errors", "color": "#ff7f0e"}],
+                  [".", "5XXError", ".", ".", ".", ".", {"label": "5XX Errors", "color": "#d62728"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 6,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "API Gateway Latency (p50 / p95 / p99)",
+                "region": "${AWS::Region}",
+                "period": 60,
+                "view": "timeSeries",
+                "metrics": [
+                  ["AWS/ApiGateway", "Latency", "ApiName", "${AWS::StackName}", "Stage", "Prod", {"stat": "p50", "label": "p50 Latency (ms)"}],
+                  [".", "Latency", ".", ".", ".", ".", {"stat": "p95", "label": "p95 Latency (ms)"}],
+                  [".", "Latency", ".", ".", ".", ".", {"stat": "p99", "label": "p99 Latency (ms)"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 12,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "DynamoDB WriteThrottleEvents & TTL Deleted Items",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 60,
+                "view": "timeSeries",
+                "metrics": [
+                  ["AWS/DynamoDB", "WriteThrottleEvents", "TableName", "${LinksTable}", {"label": "WriteThrottleEvents", "color": "#d62728"}],
+                  [".", "TimeToLiveDeletedItemCount", ".", "${LinksTable}", {"label": "TTL Deleted Items", "color": "#2ca02c"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 12,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Custom Metric (EMF): TotalLinkClicks",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 60,
+                "view": "timeSeries",
+                "metrics": [
+                  ["ServerlessURLShortener", "TotalLinkClicks", "Environment", "${Environment}", {"label": "TotalLinkClicks"}]
+                ]
+              }
+            }
+          ]
+        }
+
   # TODO (Week 3 - Tien): AWS::CloudTrail::Trail + S3 Audit Bucket & CodeBuild/CodePipeline integration
 
 Outputs:
@@ -327,6 +457,10 @@ Outputs:
   ArchiveExpiredLinkFunctionArn:
     Description: ARN of ArchiveExpiredLink Lambda handling DynamoDB TTL Stream removals
     Value: !GetAtt ArchiveExpiredLinkFunction.Arn
+
+  DashboardURL:
+    Description: CloudWatch Dashboard URL for centralized observability
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${ObservabilityDashboard}"
 
   LabRoleArnPattern:
     Description: Existing AWS Learner Lab execution role ARN used by all compute resources
