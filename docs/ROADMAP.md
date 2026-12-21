@@ -213,6 +213,7 @@ flowchart LR
 1. Tích hợp **AWS CloudTrail** ghi nhận nhật ký kiểm toán (audit logs) cho các thao tác tạo liên kết (`create`) và chuyển hướng (`redirect`).
 2. Cấu hình tự động bằng IaC hệ thống **CloudWatch Alarms** (Lambda Errors, API Gateway `4xx`/`5xx`, DynamoDB Write Throttle Exceptions) gửi cảnh báo qua **SNS Topic**, kèm tài liệu giải trình chi tiết từng ngưỡng (threshold).
 3. Xây dựng hoàn chỉnh **CI/CD Pipeline (`CodePipeline` / `CodeBuild`)** sử dụng `LabRole`, tự động hóa hoàn toàn quy trình từ khi `git push` -> Unit Test -> `sam deploy` -> Sync S3 -> **Automated API Integration Tests**.
+4. **Cải thiện UI** trên `frontend/` (bố cục, hiển thị thích ứng, thông báo lỗi/trạng thái rõ ràng) để chuẩn bị cho phần demo.
 
 #### 👥 Bảng phân công & Định mức giờ làm việc Tuần 3
 
@@ -226,14 +227,16 @@ flowchart LR
 | **Nguyễn Đặng Cao Tường**<br>*(`24110375`)* | **T3.4.** Khai báo IaC trong `template.yaml` cho **Amazon SNS Topic** (tham số hóa `AlertEmail`) và bộ **4 CloudWatch Alarms** bắt buộc:<br>1. `LambdaErrorsAlarm` (Tổng `Errors` của các hàm Lambda)<br>2. `ApiGateway4xxAlarm` (`4XXError` của API Gateway)<br>3. `ApiGateway5xxAlarm` (`5XXError` của API Gateway)<br>4. `DynamoDBWriteThrottleAlarm` (`WriteThrottleEvents` của `LinksTable`). | 3.5h | Các resource `AWS::SNS::Topic` & `AWS::CloudWatch::Alarm` trong `template.yaml` |
 | | **T3.5.** Tối ưu hóa việc ghi Custom Metric `TotalLinkClicks` trong `redirect.py` sang chuẩn **CloudWatch Embedded Metric Format (EMF)** và dựng **CloudWatch Dashboard** tổng hợp để theo dõi hệ thống tập trung. | 2.0h | Cập nhật `backend/redirect.py` + CloudWatch Dashboard |
 | | **T3.6.** Soạn tài liệu kỹ thuật giải trình chi tiết cơ sở chọn từng ngưỡng cảnh báo (`Metric`, `Statistic`, `Period`, `EvaluationPeriods`, `Threshold`, `TreatMissingData`) gắn với giới hạn Concurrency $\le 10$ và mô tả luồng kiểm toán CloudTrail. | 2.5h | `docs/monitoring-and-security.md` |
+| | **T3.7.** **Cải thiện giao diện người dùng** trên `frontend/` (`index.html`, `style.css`, `app.js`): rà soát bố cục, màu sắc, khả năng đọc và hiển thị thích ứng trên điện thoại; thông báo lỗi/trạng thái rõ ràng hơn (`400`, `404`, `410 Expired`, loading); kiểm tra lại giao diện sau khi `sam deploy` và sync S3. | 2.0h | `frontend/` đã cải thiện + ảnh chụp giao diện trước/sau |
 | | **Phối hợp kiểm thử & Họp nhóm Tuần 3:** Chủ động kích hoạt lỗi trên AWS để kiểm chứng Alarm chuyển `IN ALARM` và nhận email cảnh báo từ SNS; rà soát tính tham số hóa toàn diện của `template.yaml` (v2.0). | 2.0h | Ảnh chụp Alarm `IN ALARM` + Email SNS thực tế + Worklog Tuần 3 |
-| | **Tổng cộng (Nguyễn Đặng Cao Tường)** | **10.0 giờ** | *(Đạt yêu cầu $\ge 8$h/tuần)* |
+| | **Tổng cộng (Nguyễn Đặng Cao Tường)** | **12.0 giờ** | *(Đạt yêu cầu $\ge 8$h/tuần)* |
 
 #### ✅ Checklist nghiệm thu & Minh chứng Tuần 3
 - [ ] Toàn bộ hạ tầng nằm gọn trong **1 file `template.yaml` duy nhất có tham số hóa**, chạy hoàn toàn dưới quyền `LabRole` và tổng Concurrency $\le 10$.
 - [ ] Có ảnh chụp CloudWatch Alarms chuyển trạng thái cảnh báo và email gửi về từ SNS Topic, kèm bảng giải thích lý do chọn từng ngưỡng.
 - [ ] Có ảnh chụp bản ghi kiểm toán CloudTrail (Data Events) chứng minh truy vết được thao tác `create` và `redirect`.
 - [ ] Có ảnh chụp lịch sử chạy thành công của `CodePipeline` / `CodeBuild` kèm log chạy Automated API Tests.
+- [ ] Có ảnh chụp UI `frontend/` trước và sau khi cải thiện, hiển thị đúng trên máy tính và điện thoại.
 - [ ] Hoàn thành `docs/worklogs/worklog-week3.md` và dọn dẹp tài nguyên sau buổi thực hành (lưu ý tắt CloudTrail & xóa stack khi nghỉ giữa tuần để không phát sinh phí S3/CloudTrail ngoài ý muốn).
 
 ---
