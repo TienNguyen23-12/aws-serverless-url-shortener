@@ -71,6 +71,31 @@ Parameters:
     Default: ""
     Description: Optional second email address (second team member) for the same alarm notifications. Also needs manual confirmation.
 
+  # CloudWatch Alarm thresholds (T3.4 - Tuong). Each one is compared with the Sum over a 60s period (>=).
+  LambdaErrorsThreshold:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    Description: Total errors of the 4 Lambda functions per minute that triggers LambdaErrorsAlarm.
+
+  Api4xxThreshold:
+    Type: Number
+    Default: 10
+    MinValue: 1
+    Description: API Gateway 4XX responses per minute that triggers ApiGateway4xxAlarm.
+
+  Api5xxThreshold:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    Description: API Gateway 5XX responses per minute that triggers ApiGateway5xxAlarm.
+
+  DdbWriteThrottleThreshold:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    Description: LinksTable write throttle events per minute that triggers DynamoDBWriteThrottleAlarm.
+
   # DynamoDB capacity mode (T1.7 - Tuong). PAY_PER_REQUEST by default; PROVISIONED with low capacity
   # (e.g. 1 WCU) is used to reproduce WriteThrottleEvents for the Week 3 alarm test and the Week 4 cost comparison.
   DynamoDBBillingMode:
@@ -436,6 +461,160 @@ Resources:
             }
           ]
         }
+
+  # CloudWatch Alarms (Observability tier - T3.4, Nguyen Dang Cao Tuong). All notify AlertTopic.
+  # TreatMissingData=notBreaching: these metrics have no datapoints while there is no traffic or no error.
+  # Handlers catch expected failures and return HTTP 500, so those show up in the API 5XX alarm;
+  # LambdaErrorsAlarm only fires on unhandled exceptions, timeouts and similar invocation failures.
+  LambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-${Environment}-lambda-errors"
+      AlarmDescription: Total Errors of the 4 Lambda functions.
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: !Ref LambdaErrorsThreshold
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+      Metrics:
+        - Id: total_errors
+          Label: Total Lambda Errors
+          Expression: SUM([create_errors, redirect_errors, stats_errors, archive_errors])
+          ReturnData: true
+        - Id: create_errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref CreateLinkFunction
+            Period: 60
+            Stat: Sum
+        - Id: redirect_errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref RedirectFunction
+            Period: 60
+            Stat: Sum
+        - Id: stats_errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref GetStatsFunction
+            Period: 60
+            Stat: Sum
+        - Id: archive_errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref ArchiveExpiredLinkFunction
+            Period: 60
+            Stat: Sum
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  ApiGateway4xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-${Environment}-api-4xx"
+      AlarmDescription: API Gateway client errors (400, 404, 410, 429).
+      Namespace: AWS/ApiGateway
+      MetricName: 4XXError
+      Dimensions:
+        - Name: ApiName
+          Value: !Ref AWS::StackName
+        - Name: Stage
+          Value: !Ref ShortenerApi.Stage
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: !Ref Api4xxThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  ApiGateway5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-${Environment}-api-5xx"
+      AlarmDescription: API Gateway server errors, including Lambda throttling.
+      Namespace: AWS/ApiGateway
+      MetricName: 5XXError
+      Dimensions:
+        - Name: ApiName
+          Value: !Ref AWS::StackName
+        - Name: Stage
+          Value: !Ref ShortenerApi.Stage
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: !Ref Api5xxThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
+
+  DynamoDBWriteThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${AWS::StackName}-${Environment}-ddb-write-throttle"
+      AlarmDescription: Write requests to LinksTable rejected for exceeding capacity.
+      Namespace: AWS/DynamoDB
+      MetricName: WriteThrottleEvents
+      Dimensions:
+        - Name: TableName
+          Value: !Ref LinksTable
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: !Ref DdbWriteThrottleThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref Environment
 
   # TODO (Week 3 - Tien): AWS::CloudTrail::Trail + S3 Audit Bucket & CodeBuild/CodePipeline integration
 
