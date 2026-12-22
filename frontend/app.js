@@ -4,10 +4,23 @@ const API_BASE_URL = (window.API_BASE_URL || "").replace(/\/+$/, "");
 
 const $ = (id) => document.getElementById(id);
 
-/** Show a message box. kind: success | error | expired | warning | neutral */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+/** Show a message card. kind: error | neutral */
 function showNotice(element, kind, message) {
   element.className = `notice ${kind}`;
-  element.textContent = message;
+  const icon = el("span", "icon", "info");
+  icon.setAttribute("aria-hidden", "true");
+  element.replaceChildren(icon, el("span", "", message));
   element.hidden = false;
 }
 
@@ -28,21 +41,13 @@ async function apiRequest(path, options) {
   }
 }
 
-/** Message for failures that are not specific to one form. */
-function describeFailure({ status, data }) {
+/** Show failures that are not specific to one form. */
+function showFailure(element, { status, data }) {
   if (status === 429 || status >= 500) {
-    return "Hệ thống đang quá tải hoặc gặp lỗi, hãy thử lại sau vài giây.";
+    showNotice(element, "error", `Hệ thống đang bận, hãy thử lại sau vài giây (lỗi ${status}).`);
+    return;
   }
-  return data.message || "Không kết nối được tới hệ thống, hãy thử lại sau.";
-}
-
-// ---------- Card 1: POST /links ----------
-
-let countdownTimer = null;
-
-function readTtlSeconds() {
-  const preset = $("ttl-preset").value;
-  return Number(preset === "custom" ? $("ttl-custom").value : preset);
+  showNotice(element, "error", data.message || "Không kết nối được tới hệ thống, hãy thử lại sau.");
 }
 
 function formatDuration(totalSeconds) {
@@ -53,46 +58,76 @@ function formatDuration(totalSeconds) {
   return days > 0 ? `${days} ngày ${clock}` : clock;
 }
 
-function startCountdown(ttlExpire) {
-  clearInterval(countdownTimer);
+/** Clock time for today, date and time otherwise. */
+function formatTime(value) {
+  if (!value) {
+    return "không rõ";
+  }
+  const date = new Date(value);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString("vi-VN")
+    : date.toLocaleString("vi-VN");
+}
+
+/**
+ * Count down to the moment a link becomes 410 Gone: writes the text and drains the bar.
+ * ttlExpire is epoch seconds; without a known totalSeconds the bar is hidden.
+ * Returns the interval id so the caller can cancel it.
+ */
+function startCountdown(text, bar, ttlExpire, totalSeconds, onExpire) {
+  bar.hidden = !(totalSeconds > 0);
+  let timer = null;
   const render = () => {
     const remaining = ttlExpire - Math.floor(Date.now() / 1000);
     if (remaining > 0) {
-      $("link-status").textContent = `Hết hạn sau ${formatDuration(remaining)}`;
-    } else {
-      $("link-status").textContent = "Đã hết hạn (mở link sẽ nhận 410 Gone)";
-      clearInterval(countdownTimer);
+      text.textContent = `Hết hạn sau ${formatDuration(remaining)}`;
+      if (totalSeconds > 0) {
+        bar.firstElementChild.style.transform = `scaleX(${Math.min(1, remaining / totalSeconds)})`;
+      }
+      return;
     }
+    clearInterval(timer);
+    text.textContent = "Đã hết hạn, mở link sẽ báo lỗi 410 Gone";
+    onExpire();
   };
-  countdownTimer = setInterval(render, 1000);
+  timer = setInterval(render, 1000);
   render();
+  return timer;
+}
+
+// ---------- Create: POST /links ----------
+
+const MIN_CUSTOM_TTL = 60;
+const MAX_TTL = 2592000; // 30 days, the API limit
+
+let countdownTimer = null;
+let copyResetTimer = null;
+
+function selectedTtl() {
+  return document.querySelector('input[name="ttl"]:checked').value;
+}
+
+function readTtlSeconds() {
+  const preset = selectedTtl();
+  if (preset !== "custom") {
+    return Number(preset);
+  }
+  return Number($("ttl-custom-value").value) * Number($("ttl-custom-unit").value);
 }
 
 function showCreatedLink(link) {
+  const card = $("create-result");
   const shortUrl = $("short-url");
   shortUrl.textContent = link.short_url;
   shortUrl.href = link.short_url;
-  $("open-link").href = link.short_url;
   $("view-stats-btn").dataset.shortId = link.short_id;
-  $("copy-btn").textContent = "Sao chép";
-  $("create-result").hidden = false;
-  startCountdown(link.ttl_expire);
-}
-
-function syncTtlUi(value) {
-  $("ttl-preset").value = value;
-  const isCustom = value === "custom";
-  $("ttl-custom").hidden = !isCustom;
-  const customWrap = $("ttl-custom-wrap");
-  if (customWrap) {
-    customWrap.hidden = !isCustom;
-  }
-  document.querySelectorAll(".ttl-chip").forEach((chip) => {
-    chip.classList.toggle("is-active", chip.dataset.ttl === value);
-  });
-  if (isCustom) {
-    $("ttl-custom").focus();
-  }
+  clearTimeout(copyResetTimer);
+  $("copy-label").textContent = "Sao chép";
+  card.classList.remove("is-expired");
+  card.hidden = false;
+  countdownTimer = startCountdown($("create-expiry"), $("create-bar"), link.ttl_expire, link.ttl_seconds,
+    () => card.classList.add("is-expired"));
+  card.scrollIntoView({ block: "nearest" });
 }
 
 async function handleCreate(event) {
@@ -104,35 +139,36 @@ async function handleCreate(event) {
 
   const longUrl = $("long-url").value.trim();
   if (!longUrl) {
-    showNotice(errorBox, "error", "Hãy nhập URL cần rút gọn.");
+    showNotice(errorBox, "error", "Hãy dán link cần rút gọn vào ô trên.");
+    return;
+  }
+
+  const ttlSeconds = readTtlSeconds();
+  if (selectedTtl() === "custom"
+      && !(Number.isInteger(ttlSeconds) && ttlSeconds >= MIN_CUSTOM_TTL && ttlSeconds <= MAX_TTL)) {
+    showNotice(errorBox, "error", "Thời hạn cần từ 1 phút đến 30 ngày.");
     return;
   }
 
   const button = $("create-submit");
-  const labelSpan = button.querySelector("span");
-  const originalText = labelSpan ? labelSpan.textContent : button.textContent;
   button.disabled = true;
-  if (labelSpan) {
-    labelSpan.textContent = "Đang tạo liên kết...";
-  }
+  $("create-label").textContent = "Đang tạo…";
 
   const result = await apiRequest("/links", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ long_url: longUrl, ttl_seconds: readTtlSeconds() }),
+    body: JSON.stringify({ long_url: longUrl, ttl_seconds: ttlSeconds }),
   });
 
   button.disabled = false;
-  if (labelSpan) {
-    labelSpan.textContent = originalText;
-  }
+  $("create-label").textContent = "Rút gọn";
 
   if (result.status === 201) {
     showCreatedLink(result.data);
   } else if (result.status === 400) {
-    showNotice(errorBox, "error", `400 ${result.data.error}: ${result.data.message}`);
+    showNotice(errorBox, "error", result.data.message);
   } else {
-    showNotice(errorBox, result.status === 0 ? "neutral" : "warning", describeFailure(result));
+    showFailure(errorBox, result);
   }
 }
 
@@ -151,24 +187,30 @@ async function copyShortUrl() {
     copied = document.execCommand("copy");
     helper.remove();
   }
-  $("copy-btn").textContent = copied ? "Đã sao chép" : "Không sao chép được";
+  $("copy-label").textContent = copied ? "Đã chép" : "Không chép được";
+  clearTimeout(copyResetTimer);
+  copyResetTimer = setTimeout(() => {
+    $("copy-label").textContent = "Sao chép";
+  }, 1500);
 }
 
-document.querySelectorAll(".ttl-chip").forEach((chip) => {
-  chip.addEventListener("click", () => syncTtlUi(chip.dataset.ttl));
+document.querySelectorAll('input[name="ttl"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    $("ttl-custom-row").hidden = selectedTtl() !== "custom";
+  });
 });
-$("ttl-preset").addEventListener("change", () => syncTtlUi($("ttl-preset").value));
+// The browser may restore the previous choice on reload.
+$("ttl-custom-row").hidden = selectedTtl() !== "custom";
 $("create-form").addEventListener("submit", handleCreate);
 $("copy-btn").addEventListener("click", copyShortUrl);
 $("view-stats-btn").addEventListener("click", () => {
   $("stats-short-id").value = $("view-stats-btn").dataset.shortId;
   $("stats-form").requestSubmit();
-  if (window.innerWidth <= 880) {
-    $("stats-form").scrollIntoView({ behavior: "smooth" });
-  }
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("stats-section").scrollIntoView({ behavior: calm ? "auto" : "smooth" });
 });
 
-// ---------- Card 2: GET /{short_id}/stats (Tường, T2.6) ----------
+// ---------- Lookup: GET /{short_id}/stats (Tường, T2.6) ----------
 // textContent only: long_url is user input and must never be parsed as HTML.
 
 const SHORT_ID_PATTERN = /^[A-Za-z0-9_-]{4,16}$/;
@@ -185,128 +227,71 @@ function readShortId(value) {
   return parts.pop() || "";
 }
 
-function formatTime(isoText) {
-  return isoText ? new Date(isoText).toLocaleString("vi-VN") : "không rõ";
+/** Turn the stats slot into a result card headed by the code and its state. */
+function openResult(box, shortId, status, clicks, expired) {
+  box.className = expired ? "result result-active is-expired" : "result result-active";
+  const text = el("div", "result-text");
+  text.append(el("span", "mono", shortId), el("span", "status", status));
+  const count = el("div", "count");
+  count.append(el("strong", "", String(clicks)), "lượt click");
+  const main = el("div", "result-main");
+  main.append(text, count);
+  box.replaceChildren(main);
+  box.hidden = false;
 }
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) {
-    node.className = className;
-  }
-  if (text !== undefined) {
-    node.textContent = text;
-  }
-  return node;
-}
-
-function createMetricBox(label, value, isSmall) {
-  const box = el("div", "metric-box");
-  box.appendChild(el("span", "metric-label", label));
-  const valNode = el("span", isSmall ? "metric-value is-sm" : "metric-value", value);
-  box.appendChild(valNode);
-  return { box, valNode };
-}
-
-function createDetailRow(label, value, isMono) {
-  const row = el("div", "detail-row");
-  row.appendChild(el("span", "detail-label", label));
-  row.appendChild(el("span", isMono ? "detail-value is-mono" : "detail-value", value));
-  return row;
-}
-
-function createStatusBadge(kind, label) {
-  const badge = el("span", `status-badge status-${kind}`);
-  badge.appendChild(el("span", "status-dot"));
-  badge.appendChild(el("span", "", label));
-  return badge;
+function createDetails(rows) {
+  const list = el("dl", "details");
+  rows.forEach(([label, value]) => list.append(el("dt", "", label), el("dd", "", value)));
+  return list;
 }
 
 function showActiveStats(box, shortId, data) {
-  box.className = "notice success";
-  box.textContent = "";
+  openResult(box, data.short_id || shortId, "Đang hoạt động", data.clicks ?? 0, false);
 
-  const header = el("div", "stats-header");
-  header.appendChild(createStatusBadge("active", "ACTIVE · 200 OK"));
-  header.appendChild(el("span", "stats-id-chip", data.short_id || shortId));
-  box.appendChild(header);
+  const expiry = el("span", "expiry", "Link này không có hạn dùng.");
+  const bar = el("div", "bar");
+  bar.setAttribute("aria-hidden", "true");
+  bar.appendChild(el("span"));
+  bar.hidden = true;
+  const timing = el("div", "result-text");
+  timing.setAttribute("aria-live", "off");
+  timing.append(expiry, bar);
 
-  const metrics = el("div", "stats-metrics");
-  metrics.appendChild(createMetricBox("Lượt click", String(data.clicks ?? 0), false).box);
+  box.append(timing, createDetails([
+    ["Đi đến", data.long_url || ""],
+    ["Tạo lúc", formatTime(data.created_at)],
+  ]));
 
-  let countdownValNode = null;
   if (data.ttl_expire === null || data.ttl_expire === undefined) {
-    metrics.appendChild(createMetricBox("Thời hạn TTL", "Không giới hạn", true).box);
-  } else {
-    const ttlMetric = createMetricBox("Hết hạn sau", "—", true);
-    countdownValNode = ttlMetric.valNode;
-    metrics.appendChild(ttlMetric.box);
+    return;
   }
-  box.appendChild(metrics);
 
-  const details = el("div", "stats-details");
-  details.appendChild(createDetailRow("URL gốc", data.long_url || "", true));
-  details.appendChild(createDetailRow("Tạo lúc", formatTime(data.created_at), false));
-  box.appendChild(details);
-
-  box.hidden = false;
-
-  if (countdownValNode) {
-    const render = () => {
-      const remaining = data.ttl_expire - Math.floor(Date.now() / 1000);
-      if (remaining > 0) {
-        countdownValNode.textContent = formatDuration(remaining);
-      } else {
-        countdownValNode.textContent = "Vừa hết hạn — tra cứu lại";
-        clearInterval(statsTimer);
-      }
-    };
-    statsTimer = setInterval(render, 1000);
-    render();
-  }
+  const total = data.ttl_expire - Math.floor(Date.parse(data.created_at) / 1000);
+  statsTimer = startCountdown(expiry, bar, data.ttl_expire, total, () => {
+    box.classList.add("is-expired");
+    box.querySelector(".status").textContent = "Vừa hết hạn";
+  });
 }
 
 function showExpiredStats(box, shortId, data) {
-  box.className = "notice expired";
-  box.textContent = "";
-
-  const header = el("div", "stats-header");
-  header.appendChild(createStatusBadge("expired", "HTTP 410 GONE"));
-  header.appendChild(el("span", "stats-id-chip", data.short_id || shortId));
-  box.appendChild(header);
-
-  box.appendChild(
-    el("p", "expired-summary", "Liên kết này đã hết hạn TTL và bị vô hiệu hóa.")
-  );
-
-  const metrics = el("div", "stats-metrics");
-  metrics.appendChild(createMetricBox("Lượt click trước đó", String(data.clicks ?? 0), false).box);
-  metrics.appendChild(createMetricBox("Hết hạn lúc", formatTime(data.expired_at), true).box);
-  box.appendChild(metrics);
-
-  box.hidden = false;
+  openResult(box, data.short_id || shortId, "Đã hết hạn (410 Gone)", data.clicks ?? 0, true);
+  box.append(createDetails([["Hết hạn lúc", formatTime(data.expired_at)]]));
 }
 
 async function handleStats(event) {
   event.preventDefault();
   const box = $("stats-result");
-  const emptyState = $("stats-empty");
   const requestNumber = ++statsRequest;
   clearInterval(statsTimer);
 
   const shortId = readShortId($("stats-short-id").value);
   if (!SHORT_ID_PATTERN.test(shortId)) {
-    if (emptyState) {
-      emptyState.hidden = true;
-    }
-    showNotice(box, "error", "Mã short_id phải gồm 4–16 ký tự chữ, số, dấu - hoặc _.");
+    showNotice(box, "error", "Mã gồm 4 đến 16 ký tự: chữ, số, dấu - hoặc _.");
     return;
   }
 
-  if (emptyState) {
-    emptyState.hidden = true;
-  }
-  showNotice(box, "neutral", "Đang tra cứu dữ liệu...");
+  showNotice(box, "neutral", "Đang tải…");
 
   const result = await apiRequest(`/${shortId}/stats`);
   // A newer lookup was started while this one was in flight.
@@ -319,11 +304,11 @@ async function handleStats(event) {
   } else if (result.status === 410) {
     showExpiredStats(box, shortId, result.data);
   } else if (result.status === 404) {
-    showNotice(box, "neutral", "404 Not Found: không tìm thấy liên kết rút gọn này.");
+    showNotice(box, "error", "Không tìm thấy link này (404). Hãy kiểm tra lại mã.");
   } else if (result.status === 400) {
-    showNotice(box, "error", `400 ${result.data.error}: ${result.data.message}`);
+    showNotice(box, "error", result.data.message);
   } else {
-    showNotice(box, result.status === 0 ? "neutral" : "warning", describeFailure(result));
+    showFailure(box, result);
   }
 }
 

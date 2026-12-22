@@ -6,198 +6,120 @@
   <title>Serverless URL Shortener</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=arrow_forward,bar_chart,bolt,content_copy,info,language,link,search,tag,timer&display=block" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-          </svg>
-        </span>
+        <span class="brand-mark"><span class="icon" aria-hidden="true">link</span></span>
         <span class="brand-name">Serverless URL Shortener</span>
       </div>
-
-      <div class="env-pill" title="AWS Region & Architecture">
-        <span class="env-dot" aria-hidden="true"></span>
-        <span>us-east-1</span>
-        <span class="env-sep" aria-hidden="true">·</span>
-        <span>AWS Serverless</span>
-      </div>
+      <span class="pill">
+        <span class="icon" aria-hidden="true">timer</span>
+        Tự động hết hạn
+      </span>
     </div>
   </header>
 
-  <div class="page-shell">
-    <section class="page-intro">
-      <h1>Rút gọn liên kết &amp; theo dõi lượt truy cập</h1>
-      <p>Tạo đường dẫn ngắn có thời hạn tự động hết hạn (TTL), chuyển hướng HTTP 301 và kiểm tra trạng thái 410 Gone theo thời gian thực.</p>
+  <main>
+    <section class="card" aria-labelledby="create-title">
+      <div class="card-body">
+        <div class="card-head">
+          <div>
+            <h1 id="create-title">Rút gọn link</h1>
+            <p class="intro">Link có hạn dùng. Hết hạn thì không mở được nữa.</p>
+          </div>
+          <span class="tile tile-yellow"><span class="icon" aria-hidden="true">bolt</span></span>
+        </div>
+
+        <form id="create-form" class="create-form" novalidate>
+          <div class="field">
+            <label for="long-url">Link cần rút gọn</label>
+            <div class="create-row">
+              <div class="input-wrap">
+                <span class="icon" aria-hidden="true">language</span>
+                <input id="long-url" type="url" placeholder="https://hcmute.edu.vn/..." autocomplete="off" spellcheck="false">
+              </div>
+              <button id="create-submit" type="submit" class="btn btn-primary">
+                <span id="create-label">Rút gọn</span>
+                <span class="icon" aria-hidden="true">arrow_forward</span>
+              </button>
+            </div>
+          </div>
+
+          <fieldset class="ttl">
+            <legend>Hết hạn sau</legend>
+            <div class="ttl-options">
+              <label class="chip"><input type="radio" name="ttl" value="60"><span>60 giây</span></label>
+              <label class="chip"><input type="radio" name="ttl" value="3600"><span>1 giờ</span></label>
+              <label class="chip"><input type="radio" name="ttl" value="86400" checked><span>24 giờ</span></label>
+              <label class="chip"><input type="radio" name="ttl" value="604800"><span>7 ngày</span></label>
+              <label class="chip"><input type="radio" name="ttl" value="custom"><span>Khác</span></label>
+            </div>
+          </fieldset>
+
+          <div id="ttl-custom-row" class="ttl-custom" hidden>
+            <label for="ttl-custom-value">Thời hạn:</label>
+            <input id="ttl-custom-value" type="number" min="1" step="1" value="48" inputmode="numeric">
+            <select id="ttl-custom-unit" aria-label="Đơn vị thời gian">
+              <option value="60">phút</option>
+              <option value="3600" selected>giờ</option>
+              <option value="86400">ngày</option>
+            </select>
+          </div>
+        </form>
+
+        <p id="create-error" class="notice" role="alert" hidden></p>
+      </div>
+
+      <article id="create-result" class="result result-created" hidden>
+        <div class="result-main">
+          <div class="result-text">
+            <a id="short-url" class="mono short-url" target="_blank" rel="noopener noreferrer"></a>
+            <span id="create-expiry" class="expiry"></span>
+          </div>
+          <button id="copy-btn" type="button" class="btn btn-card btn-sm">
+            <span class="icon" aria-hidden="true">content_copy</span>
+            <span id="copy-label" aria-live="polite">Sao chép</span>
+          </button>
+        </div>
+        <div id="create-bar" class="bar" aria-hidden="true"><span></span></div>
+        <button id="view-stats-btn" type="button" class="link-btn">Xem lượt click</button>
+      </article>
     </section>
 
-    <main class="workspace">
-      <!-- Panel 1: Create Short Link -->
-      <section class="panel" aria-labelledby="create-title">
-        <div class="panel-header">
-          <div class="panel-title-group">
-            <svg class="panel-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 5v14"/>
-              <path d="M5 12h14"/>
-            </svg>
-            <h2 id="create-title">Tạo liên kết rút gọn</h2>
-          </div>
-          <code class="endpoint-tag">POST /links</code>
+    <section id="stats-section" class="card" aria-labelledby="stats-title">
+      <div class="card-body">
+        <div class="card-head card-head-center">
+          <h2 id="stats-title">Xem lượt click</h2>
+          <span class="tile tile-sky" data-impeccable-ignore="cramped-padding"><span class="icon" aria-hidden="true">bar_chart</span></span>
         </div>
 
-        <form id="create-form" class="form-stack" novalidate>
-          <div class="field">
-            <div class="label-row">
-              <label for="long-url">URL gốc</label>
-              <span class="field-hint">Tối đa 2.048 ký tự</span>
-            </div>
+        <form id="stats-form" class="field" novalidate>
+          <label for="stats-short-id">Link ngắn hoặc mã</label>
+          <div class="stats-row">
             <div class="input-wrap">
-              <span class="input-icon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"/>
-                  <path d="M2 12h20"/>
-                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-                </svg>
-              </span>
-              <input id="long-url" type="url" placeholder="https://hcmute.edu.vn/..." autocomplete="off" spellcheck="false">
+              <span class="icon" aria-hidden="true">tag</span>
+              <input id="stats-short-id" class="mono" type="text" placeholder="aB3x9Kq" autocomplete="off" spellcheck="false">
             </div>
-          </div>
-
-          <div class="field">
-            <div class="label-row">
-              <label for="ttl-preset">Thời hạn tự động hết hạn (TTL)</label>
-              <span class="field-hint">DynamoDB TTL</span>
-            </div>
-
-            <div class="ttl-chips" role="group" aria-label="Chọn nhanh thời hạn TTL">
-              <button type="button" class="ttl-chip" data-ttl="60">60 giây <span class="chip-note">Demo</span></button>
-              <button type="button" class="ttl-chip" data-ttl="3600">1 giờ</button>
-              <button type="button" class="ttl-chip is-active" data-ttl="86400">24 giờ</button>
-              <button type="button" class="ttl-chip" data-ttl="604800">7 ngày</button>
-              <button type="button" class="ttl-chip" data-ttl="custom">Tùy chỉnh</button>
-            </div>
-
-            <select id="ttl-preset" class="sr-only" aria-label="Thời hạn tự động hết hạn (TTL)">
-              <option value="60">60 giây (demo 410 Gone)</option>
-              <option value="3600">1 giờ</option>
-              <option value="86400" selected>24 giờ</option>
-              <option value="604800">7 ngày</option>
-              <option value="custom">Tùy chỉnh (giây)</option>
-            </select>
-
-            <div id="ttl-custom-wrap" class="custom-ttl-wrap" hidden>
-              <div class="input-with-unit">
-                <input id="ttl-custom" type="number" min="30" max="2592000" step="1" placeholder="Nhập số giây (30 – 2.592.000)"
-                       aria-label="TTL tùy chỉnh (giây)" hidden>
-                <span class="input-unit">giây</span>
-              </div>
-            </div>
-          </div>
-
-          <button id="create-submit" type="submit" class="btn btn-primary btn-full">
-            <span>Rút gọn liên kết</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 12h14"/>
-              <path d="m12 5 7 7-7 7"/>
-            </svg>
-          </button>
-        </form>
-
-        <div id="create-error" class="notice" role="alert" hidden></div>
-
-        <div id="create-result" class="result-card result-success" aria-live="polite" hidden>
-          <div class="result-top">
-            <span class="status-badge status-active">
-              <span class="status-dot" aria-hidden="true"></span>
-              <span>ACTIVE</span>
-            </span>
-            <span id="link-status" class="countdown-text"></span>
-          </div>
-
-          <div class="short-url-box">
-            <a id="short-url" class="short-url-link" target="_blank" rel="noopener noreferrer"></a>
-            <button id="copy-btn" type="button" class="btn btn-subtle btn-sm">Sao chép</button>
-          </div>
-
-          <div class="result-actions">
-            <a id="open-link" class="btn btn-outline btn-sm" target="_blank" rel="noopener noreferrer">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-                <polyline points="15 3 21 3 21 9"/>
-                <line x1="10" y1="14" x2="21" y2="3"/>
-              </svg>
-              <span>Mở thử (301)</span>
-            </a>
-            <button id="view-stats-btn" type="button" class="btn btn-outline btn-sm">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 3v18h18"/>
-                <path d="M18 17V9"/>
-                <path d="M13 17V5"/>
-                <path d="M8 17v-3"/>
-              </svg>
-              <span>Xem thống kê</span>
+            <button type="submit" class="btn btn-card">
+              <span class="icon" aria-hidden="true">search</span>
+              <span>Xem</span>
             </button>
           </div>
-        </div>
-      </section>
-
-      <!-- Panel 2: Lookup Stats & Status -->
-      <section class="panel" aria-labelledby="stats-title">
-        <div class="panel-header">
-          <div class="panel-title-group">
-            <svg class="panel-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 3v18h18"/>
-              <path d="M18 17V9"/>
-              <path d="M13 17V5"/>
-              <path d="M8 17v-3"/>
-            </svg>
-            <h2 id="stats-title">Tra cứu thống kê</h2>
-          </div>
-          <code class="endpoint-tag">GET /{id}/stats</code>
-        </div>
-
-        <form id="stats-form" class="form-stack" novalidate>
-          <div class="field">
-            <label for="stats-short-id">Mã short_id hoặc link rút gọn</label>
-            <div class="search-bar">
-              <div class="input-wrap">
-                <span class="input-icon" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="11" cy="11" r="8"/>
-                    <path d="m21 21-4.3-4.3"/>
-                  </svg>
-                </span>
-                <input id="stats-short-id" type="text" placeholder="Ví dụ: aB3x9Kq hoặc dán link..." autocomplete="off" spellcheck="false">
-              </div>
-              <button id="stats-submit" type="submit" class="btn btn-primary">Tra cứu</button>
-            </div>
-          </div>
+          <p class="hint">
+            <span class="icon" aria-hidden="true">info</span>
+            <span>Xem ở đây không tính là một lượt click.</span>
+          </p>
         </form>
+      </div>
 
-        <div id="stats-empty" class="empty-state">
-          <p class="empty-title">Kiểm tra trạng thái &amp; lượt click</p>
-          <p class="empty-desc">Nhập mã <code>short_id</code> hoặc dán nguyên liên kết rút gọn để xem số lượt click và thời hạn còn lại mà không làm tăng bộ đếm.</p>
-          <div class="legend-row">
-            <span class="legend-item"><span class="legend-dot dot-active"></span>200 ACTIVE</span>
-            <span class="legend-item"><span class="legend-dot dot-expired"></span>410 Gone</span>
-            <span class="legend-item"><span class="legend-dot dot-neutral"></span>404 Không tồn tại</span>
-          </div>
-        </div>
-
-        <div id="stats-result" aria-live="polite" hidden></div>
-      </section>
-    </main>
-
-    <footer class="page-footer">
-      <span>API Gateway · AWS Lambda · DynamoDB TTL &amp; Streams · Amazon S3</span>
-    </footer>
-  </div>
+      <div id="stats-result" aria-live="polite" hidden></div>
+    </section>
+  </main>
 
   <script src="config.js"></script>
   <script src="app.js"></script>
