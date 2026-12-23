@@ -1,6 +1,6 @@
 # Giám sát và bảo mật — Serverless URL Shortener
 
-Tài liệu mô tả phần Observability của hệ thống (khai báo trong [`template.yaml`](../template.yaml)), cơ sở chọn ngưỡng cảnh báo và kết quả thử nghiệm ngày 21/12/2026 trên AWS Learner Lab (`us-east-1`, Account `735566488943`).
+Tài liệu mô tả phần Observability của hệ thống (khai báo trong [`template.yaml`](../template.yaml)), cơ sở chọn ngưỡng cảnh báo và kết quả thử nghiệm ngày 21–22/12/2026 trên AWS Learner Lab (`us-east-1`, Account `735566488943`).
 
 ## 1. Bối cảnh ảnh hưởng tới ngưỡng
 
@@ -116,8 +116,100 @@ Dashboard `<stack>-<Environment>-dashboard`, link nằm ở Output `DashboardURL
 
 ## 8. Kiểm toán bằng CloudTrail
 
-> Phần này do Nguyễn Thành Tiến bổ sung sau khi làm `T3.1`.
+CloudTrail ghi lại ai đã gọi thao tác ghi nào trên `LinksTable`, để truy vết được việc tạo link (`create`) và chuyển hướng (`redirect`). Code IaC do Nguyễn Thành Tiến viết (`T3.1`); triển khai và lấy log ngày 22/12/2026 do Nguyễn Đặng Cao Tường chạy trên Learner Lab.
 
-- Cấu hình Trail và S3 bucket lưu log: _chưa có_.
-- Log JSON của `PutItem` (tạo link) và `UpdateItem` (redirect): _chưa có_.
-- Ảnh minh chứng: _chưa có_.
+```text
+POST /links      -> CreateLink         -> PutItem    ─┐
+GET /{short_id}  -> RedirectLink       -> UpdateItem ─┼─> LinksTable ─> CloudTrail (data events) ─> S3 AuditLogsBucket
+TTL xóa bản ghi  -> ArchiveExpiredLink -> PutItem    ─┘
+```
+
+### 8.1. Cấu hình
+
+Trail `serverless-url-shortener-audit`, bucket `url-shortener-audit-prod-735566488943`.
+
+| Thiết lập | Giá trị | Lý do |
+|---|---|---|
+| Loại sự kiện | `eventCategory = Data`, `resources.type = AWS::DynamoDB::Table` | `PutItem`/`UpdateItem` là data event, trail mặc định không ghi |
+| Phạm vi | `resources.ARN` = ARN của `LinksTable`; `eventName` = `PutItem`, `UpdateItem` | Chỉ ghi `create` và `redirect`, giảm phí data event |
+| `GET /{short_id}/stats` | Không ghi (`GetItem`) | Thao tác chỉ đọc |
+| Management events | Không ghi | Trail này chỉ phục vụ kiểm toán dữ liệu |
+| Bucket log | Chặn public; chỉ trail này được ghi; tự xóa sau 30 ngày | Log kiểm toán không được công khai |
+| `EnableLogFileValidation` | `true` | Phát hiện file log bị sửa hoặc xóa |
+| Tham số `EnableCloudTrail` | `true` / `false` | Tắt ghi log mà không xóa trail |
+
+### 8.2. Kết quả
+
+File log nhận lúc 22:15 (giờ Việt Nam) có 11 bản ghi, phát sinh từ lượt chạy integration test (9/9 pass) và một link tạo tay:
+
+| `eventName` | Hàm gọi | Kết quả | Số bản ghi |
+|---|---|---|---|
+| `PutItem` | `CreateLink` | Thành công | 5 |
+| `UpdateItem` | `RedirectLink` | Thành công | 4 |
+| `UpdateItem` | `RedirectLink` | `ConditionalCheckFailedException` | 2 |
+
+- Lượt truy cập link không tồn tại hoặc đã hết hạn vẫn được ghi, kèm `errorCode = ConditionalCheckFailedException`.
+- Request tạo link bị từ chối (`400`) không gọi `PutItem` nên không xuất hiện trong log.
+- Chưa quan sát bản ghi `PutItem` của `ArchiveExpiredLink` (ghi tombstone khi TTL xóa bản ghi).
+- Log chứa khóa `short_id` và tên các thuộc tính được ghi, không chứa giá trị `long_url`.
+- CloudTrail giao log vào S3 trễ vài phút, không phải thời gian thực.
+
+### 8.3. Trích log của link `WCrnHqX`
+
+Đã lược bớt trường; giờ trong log là UTC.
+
+Tạo link (`PutItem`):
+
+```json
+{
+  "eventTime": "2026-12-22T15:10:08Z",
+  "eventSource": "dynamodb.amazonaws.com",
+  "eventName": "PutItem",
+  "awsRegion": "us-east-1",
+  "eventCategory": "Data",
+  "userIdentity": {
+    "type": "AssumedRole",
+    "arn": "arn:aws:sts::735566488943:assumed-role/LabRole/serverless-url-shortener-CreateLinkFunction-9S8qZHA4nSUi"
+  },
+  "requestParameters": {
+    "tableName": "serverless-url-shortener-LinksTable-QRF4JA5EPVCY",
+    "key": { "short_id": "WCrnHqX" },
+    "conditionExpression": "attribute_not_exists(short_id)",
+    "items": ["created_at", "ttl_expire", "short_id", "long_url", "status", "clicks"]
+  }
+}
+```
+
+Chuyển hướng (`UpdateItem`):
+
+```json
+{
+  "eventTime": "2026-12-22T15:10:15Z",
+  "eventSource": "dynamodb.amazonaws.com",
+  "eventName": "UpdateItem",
+  "awsRegion": "us-east-1",
+  "eventCategory": "Data",
+  "userIdentity": {
+    "type": "AssumedRole",
+    "arn": "arn:aws:sts::735566488943:assumed-role/LabRole/serverless-url-shortener-RedirectFunction-LOVfip1TCiX7"
+  },
+  "requestParameters": {
+    "tableName": "serverless-url-shortener-LinksTable-QRF4JA5EPVCY",
+    "key": { "short_id": "WCrnHqX" },
+    "updateExpression": "ADD clicks :inc",
+    "conditionExpression": "attribute_exists(short_id) AND #st = :active AND (attribute_not_exists(ttl_expire) OR ttl_expire > :now)"
+  }
+}
+```
+
+Cách đọc lại log: tải file từ bucket rồi chạy [`scripts/show_audit_log.py`](../scripts/show_audit_log.py).
+
+### 8.4. Ảnh minh chứng
+
+| Nội dung | Ảnh |
+|---|---|
+| Cấu hình trail, đang ghi log | [ảnh](evidence/week3/cloudtrail-trail.jpg) |
+| Data events chọn `PutItem`/`UpdateItem` trên `LinksTable` | [ảnh](evidence/week3/cloudtrail-data-events.jpg) |
+| File log trong bucket audit | [ảnh](evidence/week3/cloudtrail-s3-logs.jpg) |
+| Hai bản ghi của link `WCrnHqX` | [ảnh](evidence/week3/cloudtrail-events.jpg) |
+| Integration test 9/9 pass (lượt chạy lại lúc 22:26) | [ảnh](evidence/week3/integration-test.jpg) |
