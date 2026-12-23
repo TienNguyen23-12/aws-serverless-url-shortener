@@ -1,7 +1,7 @@
 # Kiểm toán CloudTrail & CI/CD (Tuần 3 – Nguyễn Thành Tiến, `24110352`)
 
-> Trạng thái: đã viết code; ngày 21/12 kiểm tra local (`cfn-lint` sạch, unit test 100/100, integration test 9/9 với server giả), **chưa triển khai trên AWS**. Các mục đánh dấu "cần kiểm chứng" chỉ được coi là đúng sau khi đã chạy thật trên Learner Lab.
-> Mục 1 sẽ được ghép vào `docs/monitoring-and-security.md` (T3.6).
+> Trạng thái ngày 22/12: CloudTrail **đã triển khai** và integration test **9/9 pass** trên endpoint thật. CI/CD **không triển khai được** trên Learner Lab (xem mục 2); các bước CI/CD ở mục 3 vì vậy chưa chạy được.
+> Mục 1 đã được ghép vào mục 8 của [`monitoring-and-security.md`](monitoring-and-security.md), kèm kết quả thật.
 
 ## 1. Luồng kiểm toán CloudTrail
 
@@ -25,7 +25,7 @@ Cách đọc một bản ghi:
 
 - Phân biệt thao tác theo `eventName` và tên phiên trong `userIdentity.arn` (trùng tên hàm Lambda).
 - `PutItem` từ hàm `ArchiveExpiredLink` là ghi tombstone, không phải người dùng tạo link.
-- Lượt truy cập link hết hạn hoặc không tồn tại vẫn gọi `UpdateItem`; bản ghi có `errorCode = ConditionalCheckFailedException` (cần kiểm chứng).
+- Lượt truy cập link hết hạn hoặc không tồn tại vẫn gọi `UpdateItem`; bản ghi có `errorCode = ConditionalCheckFailedException` (đã kiểm chứng 22/12).
 - CloudTrail giao log vào S3 trễ vài phút, không phải thời gian thực.
 
 ## 2. CI/CD
@@ -39,13 +39,15 @@ git push (main) -> CodePipeline (Source: GitHub qua CodeConnections) -> CodeBuil
 - Các bước build nằm trong [`cicd/buildspec.yaml`](../cicd/buildspec.yaml), bộ test trong [`tests/integration/test_api.py`](../tests/integration/test_api.py).
 - Tham số không có trong `samconfig.toml` (ví dụ `AlertEmail`, `DynamoDBBillingMode`) giữ giá trị của stack đang chạy. Nếu đang để `PROVISIONED` 1 WCU để thử alarm thì chưa push, vì integration test có thể đỏ.
 
-**Cần kiểm chứng trên Learner Lab** (chưa chạy lần nào):
+**Kết quả kiểm tra trên Learner Lab (22/12):**
 
-1. Phiên `voclabs` tạo được trail có `AdvancedEventSelectors`, CodeBuild project và pipeline.
-2. Tạo được CodeConnections tới GitHub.
-3. `LabRole` được CodeBuild/CodePipeline assume và đủ quyền chạy `sam deploy`, dùng connection, đọc ghi S3.
+1. Lệnh `aws codebuild create-project` bị `AccessDeniedException`: policy `Pvoclabs2` cấm hẳn (explicit deny) `codebuild:CreateProject` với phiên `voclabs`.
+2. Trust policy của `LabRole` không có `codebuild.amazonaws.com` và `codepipeline.amazonaws.com`.
+3. Chưa thử tạo CodePipeline và CodeConnections.
 
-Nếu CodeConnections bị chặn: dùng CodeBuild nối thẳng GitHub bằng webhook. Phần này **chưa viết** trong template.
+Ảnh: [lỗi CodeBuild và trust policy của `LabRole`](evidence/week3/codebuild-denied.jpg).
+
+Vì hai giới hạn trên, pipeline khai báo trong `template.yaml` không dùng được; giữ `GitHubConnectionArn` rỗng khi deploy. Phương án CodeBuild nối thẳng GitHub bằng webhook cũng không dùng được.
 
 ## 3. Các bước triển khai (máy có SAM CLI và khóa Learner Lab)
 
