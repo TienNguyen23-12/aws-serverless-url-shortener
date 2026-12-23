@@ -8,14 +8,16 @@
 
 ## Nguyễn Thành Tiến (`24110352`)
 
-Số giờ và commit hash điền sau khi commit, theo thời gian làm thật.
+Số giờ điền theo thời gian làm thật.
+
+Tiến viết code. Vì Learner Lab chỉ truy cập được từ máy của Tường, phần chạy trên AWS ngày 22/12 do Tường thực hiện.
 
 | Mã việc | Nội dung | File | Commit | Giờ | Trạng thái |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| T3.1 | CloudTrail data events + S3 Audit Bucket | [`template.yaml`](../../template.yaml), [`show_audit_log.py`](../../scripts/show_audit_log.py) | | | Đã viết, `cfn-lint` sạch (local), chưa deploy |
-| T3.2 | CodeBuild + CodePipeline dùng `LabRole` | [`template.yaml`](../../template.yaml), [`buildspec.yaml`](../../cicd/buildspec.yaml), [`requirements.txt`](../../cicd/requirements.txt) | | | Đã viết, `cfn-lint` sạch (local), chưa chạy trên AWS |
-| T3.3 | Integration test cho API | [`test_api.py`](../../tests/integration/test_api.py) | | | 9/9 pass với server giả ở local, chưa chạy trên endpoint thật |
-| T3.8a | E2E, minh chứng, cleanup, tài liệu | [`audit-and-cicd.md`](../audit-and-cicd.md) | | | Chưa làm E2E |
+| T3.1 | CloudTrail data events + S3 Audit Bucket | [`template.yaml`](../../template.yaml), [`show_audit_log.py`](../../scripts/show_audit_log.py) | `af9e31d`, `c1e953e` | | Đã deploy 22/12; log có `PutItem` và `UpdateItem` |
+| T3.2 | CodeBuild + CodePipeline dùng `LabRole` | [`template.yaml`](../../template.yaml), [`buildspec.yaml`](../../cicd/buildspec.yaml), [`requirements.txt`](../../cicd/requirements.txt) | `af9e31d`, `7d54ef5` | | Đã viết, **không triển khai được**: Learner Lab cấm `codebuild:CreateProject`, `LabRole` không cho CodeBuild/CodePipeline assume |
+| T3.3 | Integration test cho API | [`test_api.py`](../../tests/integration/test_api.py) | `48deb93` | | 9/9 pass trên endpoint thật 22/12 (chạy từ máy local, chưa chạy trong CI/CD) |
+| T3.8a | E2E, minh chứng, cleanup, tài liệu | [`audit-and-cicd.md`](../audit-and-cicd.md), [`monitoring-and-security.md`](../monitoring-and-security.md) | `c1e953e` | | Đã có ảnh minh chứng và tài liệu; chưa làm E2E qua `git push` (pipeline bị chặn) và chưa cleanup |
 
 ## Nguyễn Đặng Cao Tường (`24110375`)
 
