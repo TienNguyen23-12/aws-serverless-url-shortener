@@ -1,0 +1,83 @@
+# CI/CD on GitHub Actions, replacing CodeBuild/CodePipeline, which Learner Lab does not allow.
+# The steps follow cicd/buildspec.yaml.
+#
+# CI ("test") runs on every push and pull request and needs no AWS access.
+# CD ("deploy") runs only when started by hand: Actions > pipeline > Run workflow, on main.
+# It needs three repository secrets copied from the running Learner Lab session
+# (AWS Details > AWS CLI). They expire with the session, so update them before each run:
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  STACK_NAME: serverless-url-shortener
+  AWS_DEFAULT_REGION: us-east-1
+  SAM_CLI_TELEMETRY: "0"
+
+jobs:
+  test:
+    name: Unit tests, template lint, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r cicd/requirements.txt
+      - run: python -m pytest tests/unit -v
+      - run: sam validate --lint
+      - run: sam build
+
+  deploy:
+    name: Deploy and integration tests
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Two deploys of the same stack must not overlap.
+    concurrency:
+      group: deploy-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r cicd/requirements.txt
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_DEFAULT_REGION }}
+      - name: Check that the lab session is still valid
+        run: aws sts get-caller-identity --query Arn --output text
+      - run: sam build
+      # Parameters not listed in samconfig.toml keep the values of the deployed stack.
+      - run: sam deploy --stack-name "$STACK_NAME" --no-confirm-changeset --no-fail-on-empty-changeset
+      - name: Read stack outputs
+        run: |
+          stack_output() {
+            aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          api="$(stack_output ApiEndpoint)"
+          bucket="$(stack_output FrontendBucketName)"
+          # An empty endpoint would make the integration tests skip and the run look green.
+          test -n "$api" && test -n "$bucket"
+          echo "API_ENDPOINT=$api" >> "$GITHUB_ENV"
+          echo "FRONTEND_BUCKET=$bucket" >> "$GITHUB_ENV"
+      - name: Publish the frontend
+        run: |
+          cp -r frontend /tmp/site && rm -f /tmp/site/.gitkeep
+          printf 'window.API_BASE_URL = "%s";\n' "$API_ENDPOINT" > /tmp/site/config.js
+          aws s3 sync /tmp/site "s3://$FRONTEND_BUCKET" --delete --cache-control "no-cache"
+      - run: python -m pytest tests/integration -v -rs
