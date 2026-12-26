@@ -1,0 +1,2 @@
+# Only for the load test (tests/load/locustfile.py); CI does not need it.
+locust>=2.48
