@@ -59,7 +59,8 @@ jobs:
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_DEFAULT_REGION }}
       - name: Check that the lab session is still valid
-        run: aws sts get-caller-identity --query Arn --output text
+        # Account only: the logs of a public repo are public, and the session ARN names the lab user.
+        run: aws sts get-caller-identity --query Account --output text
       - run: sam build
       # Parameters not listed in samconfig.toml keep the values of the deployed stack.
       - run: sam deploy --stack-name "$STACK_NAME" --no-confirm-changeset --no-fail-on-empty-changeset
