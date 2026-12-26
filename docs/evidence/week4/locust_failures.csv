@@ -1,0 +1,5 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST /links (seed),CatchResponseError('HTTP 500'),32,2026-12-26T14:52:05Z,2026-12-26T14:52:09Z
+POST,POST /links,CatchResponseError('HTTP 500'),49,2026-12-26T14:52:08Z,2026-12-26T15:01:51Z
+GET,GET /{short_id},CatchResponseError('HTTP 500'),2226,2026-12-26T14:52:06Z,2026-12-26T15:02:04Z
+GET,GET /{short_id}/stats,CatchResponseError('HTTP 500'),11,2026-12-26T14:53:31Z,2026-12-26T15:01:39Z
