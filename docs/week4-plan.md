@@ -33,7 +33,7 @@ Tuần 4 hoàn thiện **Yêu cầu nâng cao mục 3** (Locust Load Test 100 us
    - Ngày `23/12/2026`, GVHD đồng ý cho nhóm bỏ qua CodeBuild/CodePipeline do giới hạn policy `Pvoclabs2` & trust policy của `LabRole`.
    - Ngày `26/12/2026`, GVHD phản hồi: nhóm **tự tìm giải pháp và đề xuất trong báo cáo tuần 4**. Đạt yêu cầu thì thầy duyệt, chưa đạt thì thầy định hướng. Báo cáo phải được đưa lên website của môn thì thầy mới biết và hướng dẫn bước tiếp.
    - **Phương án của nhóm:** GitHub Actions (`.github/workflows/pipeline.yml`), làm lại các bước của `cicd/buildspec.yaml`. CI chạy tự động khi push (unit test, `sam validate --lint`, `sam build`); CD bấm tay (`sam deploy`, đồng bộ S3, integration test) bằng khóa tạm của Learner Lab lưu trong GitHub Secrets.
-   - **Hiện trạng (26/12):** CI và CD đã chạy xanh trên GitHub (commit `c44587c`, lần chạy CD `51961447429`, integration test `9/9`). Ảnh ở `docs/evidence/week4/`. **GVHD chưa duyệt đề xuất.**
+   - **Hiện trạng (26/12):** CI và CD đã chạy xanh trên GitHub (commit `0466a31`, lần chạy CD `51961447429`, integration test `9/9`). Ảnh ở `docs/evidence/week4/`. **GVHD chưa duyệt đề xuất.**
    - **Hành động:** đưa báo cáo tuần 4 có đề xuất và minh chứng lên website **chậm nhất `28/12`**, để còn thời gian sửa nếu thầy chưa duyệt.
 2. **Kiểm tra trạng thái Stack & Chuẩn bị cho phiên chạy Locust 10 phút:**
    - Khởi động lại phiên AWS Learner Lab mới (đủ 4 giờ) trước khi chạy Locust để tránh hết hạn `aws_session_token` giữa chừng.
