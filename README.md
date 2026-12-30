@@ -16,9 +16,9 @@ Dịch vụ rút gọn liên kết theo kiến trúc **serverless** trên AWS (`
 
 ## 1. Kiến trúc
 
-![Sơ đồ kiến trúc](./docs/architecture/week3/kien-truc-tuan3.png)
+![Sơ đồ kiến trúc](./docs/architecture/week4/kien-truc-tuan4.png)
 
-> Sơ đồ vẽ ở tuần 3. Khối CI/CD trong hình là thiết kế CodePipeline/CodeBuild, Learner Lab không cho triển khai; hiện nhóm dùng GitHub Actions (mục 6).
+Nguồn draw.io: [`docs/architecture/week4/kien-truc-tuan4.drawio`](./docs/architecture/week4/kien-truc-tuan4.drawio).
 
 | Dịch vụ | Vai trò |
 | :--- | :--- |
